@@ -1,4 +1,4 @@
-# Tienda de Vinilos — Trabajo Final Integrador
+# La Vitrola — Trabajo Final Integrador
 
 Aplicación web de tienda virtual de discos de vinilo desarrollada con React, Node.js, Express y SQLite.
 
