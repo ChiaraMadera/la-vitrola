@@ -1,0 +1,11 @@
+/* ==========================================================================
+   La Vitrola — Hoja de estilos principal (arquitectura modular)
+   Orden de carga:
+   1. Base global y variables (:root)
+   2. Componentes reutilizables
+   3. Vistas, variaciones por página y responsive
+   ========================================================================== */
+
+@import url("./css/base.css");
+@import url("./css/components.css");
+@import url("./css/pages.css");
