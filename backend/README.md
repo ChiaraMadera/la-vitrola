@@ -1,0 +1,151 @@
+# Backend de La Vitrola
+
+API REST de la tienda de vinilos. Está construida con Node.js, Express y SQLite usando `better-sqlite3`.
+
+## Requisitos
+
+- Node.js 18 o superior
+- npm
+
+## Estructura
+
+```text
+backend/
+├── src/
+│   ├── controllers/
+│   │   ├── auth.admin.js          # Verificación de la clave de administrador
+│   │   ├── orders.controller.js   # Registro de compras y actualización de stock
+│   │   └── products.controller.js # Operaciones del catálogo
+│   ├── db/
+│   │   ├── database.js            # Conexión SQLite y definición de tablas
+│   │   └── seed.js                # Inicialización y carga de vinilos de ejemplo
+│   ├── routes/
+│   │   ├── orders.routes.js       # Rutas de compras
+│   │   └── products.routes.js     # Rutas de productos
+│   └── index.js                   # Configuración e inicio del servidor Express
+├── package.json
+└── README.md
+```
+
+### Carpetas principales
+
+- `src/controllers/`: lógica para atender las solicitudes y comunicarse con la base de datos.
+- `src/db/`: conexión, esquema SQLite y script de datos de ejemplo.
+- `src/routes/`: asociación de las rutas HTTP con sus controladores.
+
+## Instalación y configuración
+
+Desde esta carpeta, instala las dependencias:
+
+```bash
+npm install
+```
+
+Crea un archivo `.env` en `backend/` con esta configuración:
+
+```env
+PORT=3001
+ADMIN_KEY=vitrola2026 
+# Opcional. Por defecto: ./data/store.db
+# DB_PATH=./data/store.db
+```
+
+Usa una clave propia y no la compartas ni la subas al repositorio. El archivo `.env` está excluido por Git.
+
+## Base de datos
+
+La base de datos SQLite usa por defecto `backend/data/store.db` cuando ejecutas los comandos desde `backend/`. La carpeta se crea automáticamente si no existe.
+
+Al iniciar el servidor, se crean automáticamente las tablas `products`, `orders` y `order_items` si todavía no existen.
+
+Para agregar tres vinilos de ejemplo a la base de datos, ejecuta:
+
+```bash
+npm run seed
+```
+
+El script agrega los mismos registros cada vez que se ejecuta; si ya los cargaste, no lo repitas para evitar duplicados.
+
+## Ejecución
+
+Modo desarrollo, con reinicio al detectar cambios:
+
+```bash
+npm run dev
+```
+
+Modo normal:
+
+```bash
+npm start
+```
+
+El servidor escucha en `http://localhost:3001` por defecto. Puedes cambiar el puerto con `PORT`.
+
+## API
+
+Todas las rutas están bajo el prefijo `/api`.
+
+| Método | Ruta | Descripción | Acceso |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Comprueba que el servidor responde | Público |
+| `GET` | `/api/products` | Lista los productos | Público |
+| `GET` | `/api/products/title?title=abbey` | Busca productos por título | Público |
+| `GET` | `/api/products/artist?artist=beatles` | Busca productos por artista | Público |
+| `GET` | `/api/products/genre?genre=rock` | Filtra productos por género musical | Público |
+| `GET` | `/api/products/:id` | Obtiene un producto por ID | Público |
+| `POST` | `/api/products` | Crea un producto | Administrador |
+| `PUT` | `/api/products/:id` | Actualiza un producto | Administrador |
+| `DELETE` | `/api/products/:id` | Elimina un producto | Administrador |
+| `POST` | `/api/orders` | Registra una compra y descuenta el stock | Público |
+
+Las operaciones de administrador requieren el encabezado `x-admin-key` con el mismo valor configurado en `ADMIN_KEY`.
+
+### Crear o actualizar un producto
+
+Los campos de producto usan `snake_case`. La condición debe ser `vintage` o `nuevo`. Para buscar por género se envía el parámetro `genre`; se compara con el campo `genre_music`.
+
+```json
+{
+  "title": "Abbey Road",
+  "artist": "The Beatles",
+  "description": "Edición en vinilo",
+  "condition": "nuevo",
+  "genre_music": "Rock",
+  "year": 1969,
+  "featured": true,
+  "price": 45000,
+  "stock": 5,
+  "image_url": "https://example.com/abbey-road.jpg"
+}
+```
+
+Ejemplo de solicitud administrativa:
+
+```bash
+curl -X POST http://localhost:3001/api/products \
+  -H "Content-Type: application/json" \
+  -H "x-admin-key: pon-aqui-una-clave-local" \
+  -d "{\"title\":\"Abbey Road\",\"artist\":\"The Beatles\",\"description\":\"Edición en vinilo\",\"condition\":\"nuevo\",\"genre_music\":\"Rock\",\"year\":1969,\"featured\":true,\"price\":45000,\"stock\":5,\"image_url\":\"\"}"
+```
+
+### Registrar una compra
+
+`customer`, `email`, `shipping_method`, `address`, `payment_method` e `items` son obligatorios. `discount` y `shipping_cost` son opcionales y por defecto valen `0`. Cada artículo debe incluir un ID de producto (`product_id`, `productId` o `id`) y `quantity`.
+
+```json
+{
+  "customer": "Nombre del cliente",
+  "email": "cliente@example.com",
+  "shipping_method": "Envío a domicilio",
+  "address": "Calle 123",
+  "payment_method": "Transferencia",
+  "discount": 0,
+  "shipping_cost": 1500,
+  "items": [
+    { "productId": 1, "quantity": 2 }
+  ]
+}
+```
+
+La compra, sus artículos y la reducción del stock se procesan dentro de una transacción. Si no hay stock suficiente o falla la operación, la compra no se completa parcialmente.

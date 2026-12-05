@@ -19,6 +19,10 @@ export function initDatabase() {
       title TEXT NOT NULL,
       artist TEXT NOT NULL,
       description TEXT NOT NULL,
+      condition TEXT NOT NULL CHECK (condition IN ('vintage', 'nuevo')),
+      genre_music TEXT NOT NULL,
+      year INTEGER NOT NULL,
+      featured INTEGER NOT NULL DEFAULT 0 CHECK (featured IN (0, 1)), 
       price REAL NOT NULL CHECK (price >= 0),
       stock INTEGER NOT NULL CHECK (stock >= 0),
       image_url TEXT
@@ -26,7 +30,15 @@ export function initDatabase() {
 
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      customer TEXT NOT NULL,
+      email TEXT NOT NULL,
+      shipping_method TEXT NOT NULL,
+      address TEXT NOT NULL,
+      payment_method TEXT NOT NULL,
+      discount REAL NOT NULL DEFAULT 0 CHECK (discount >= 0),
+      shipping_cost REAL NOT NULL DEFAULT 0 CHECK (shipping_cost >= 0),
       total REAL NOT NULL CHECK (total >= 0)
     );
 

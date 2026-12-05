@@ -1,8 +1,11 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { initDatabase } from "./db/database.js";
 import productsRouter from "./routes/products.routes.js";
 import ordersRouter from "./routes/orders.routes.js";
+
+initDatabase(); 
 
 const app = express();
 const PORT = process.env.PORT || 3001;
