@@ -1,0 +1,231 @@
+/* ==========================================================================
+   La Vitrola — Capa de servicios (API REST Backend + respaldo local)
+   Compatible con el backend Node.js + Express + SQLite en /api:
+   - GET  /api/products
+   - GET  /api/products/:id
+   - POST /api/orders
+   ========================================================================== */
+
+import { INITIAL_PRODUCTS } from "../data/initialProducts";
+import { formatDate } from "../utils/formatters";
+
+const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+const DATA_MODE = (import.meta.env.VITE_DATA_MODE || "auto").toLowerCase();
+
+export const STORAGE_KEYS = {
+  PRODUCTS: "la_vitrola_react_products_v1",
+  CART: "la_vitrola_cart_v2",
+  ORDERS: "la_vitrola_orders_v1"
+};
+
+export function readStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) return JSON.parse(raw);
+  } catch {
+    // Fallback silencioso si localStorage no está disponible
+  }
+  return fallback;
+}
+
+export function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignorar si el almacenamiento está restringido
+  }
+}
+
+function normalizeImagePath(url) {
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url) || url.startsWith("/")) return url;
+  return `/${url.replace(/^im[aá]genes\//i, "imagenes/")}`;
+}
+
+function findEditorialReference(raw) {
+  const rawTitle = String(raw.title ?? raw.nombre ?? "").trim().toLowerCase();
+  const rawArtist = String(raw.artist ?? raw.artista ?? "").trim().toLowerCase();
+
+  return (
+    INITIAL_PRODUCTS.find(
+      (ref) =>
+        ref.nombre.toLowerCase() === rawTitle &&
+        (!rawArtist || ref.artista.toLowerCase() === rawArtist)
+    ) || null
+  );
+}
+
+/**
+ * Adapta un producto del backend (`snake_case` en inglés) o local al modelo
+ * unificado de la interfaz de La Vitrola.
+ */
+export function normalizeProduct(raw, index = 0) {
+  const ref = findEditorialReference(raw);
+  const condicionRaw = String(raw.condition ?? raw.condicion ?? "nuevo").toLowerCase();
+  const condicion = condicionRaw === "vintage" ? "vintage" : "nuevo";
+  const imageFromRaw = normalizeImagePath(raw.image_url ?? raw.imagen_url ?? "");
+
+  return {
+    id: Number(raw.id),
+    nombre: raw.title ?? raw.nombre ?? "Vinilo sin título",
+    artista: raw.artist ?? raw.artista ?? "Artista desconocido",
+    descripcion:
+      raw.description ??
+      raw.descripcion ??
+      ref?.descripcion ??
+      "Edición en vinilo seleccionada en La Vitrola.",
+    condicion,
+    genero: raw.genre_music ?? raw.genero ?? ref?.genero ?? "Vinilo",
+    anio: Number(raw.year ?? raw.anio ?? ref?.anio ?? 2026),
+    sello: raw.label ?? raw.sello ?? ref?.sello ?? "Edición de colección",
+    formato: raw.format ?? raw.formato ?? ref?.formato ?? 'LP 12" · 33 RPM',
+    precio: Number(raw.price ?? raw.precio ?? 0),
+    stock: Number(raw.stock ?? 0),
+    destacado: Boolean(raw.featured ?? raw.destacado ?? false),
+    enArco: Boolean(raw.enArco ?? ref?.enArco ?? index < 5),
+    edicionClase: raw.edicionClase ?? ref?.edicionClase ?? "edition-classic",
+    imagen_url: imageFromRaw || ref?.imagen_url || "/imagenes/Logo.png",
+    canciones: Array.isArray(raw.canciones)
+      ? raw.canciones
+      : Array.isArray(ref?.canciones)
+        ? ref.canciones
+        : []
+  };
+}
+
+function getLocalProducts() {
+  const saved = readStorage(STORAGE_KEYS.PRODUCTS, null);
+  if (Array.isArray(saved) && saved.length > 0) {
+    return saved.map((item, idx) => normalizeProduct(item, idx));
+  }
+  const seeded = INITIAL_PRODUCTS.map((item) => ({ ...item }));
+  writeStorage(STORAGE_KEYS.PRODUCTS, seeded);
+  return seeded;
+}
+
+export function saveLocalProducts(products) {
+  writeStorage(STORAGE_KEYS.PRODUCTS, products);
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Obtiene el catálogo desde el backend REST (`GET /api/products`).
+ * Si el backend no está encendido en local (y `VITE_DATA_MODE=auto`), cae
+ * automáticamente al catálogo local de 15 vinilos para que la app siga operable.
+ */
+export async function fetchProducts() {
+  if (DATA_MODE === "local") {
+    return { products: getLocalProducts(), source: "local" };
+  }
+
+  try {
+    const response = await fetchWithTimeout(`${API_BASE}/products`, {
+      headers: { Accept: "application/json" }
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const payload = await response.json();
+    const list = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.products)
+        ? payload.products
+        : Array.isArray(payload?.data)
+          ? payload.data
+          : [];
+
+    if (list.length > 0) {
+      return {
+        products: list.map((item, idx) => normalizeProduct(item, idx)),
+        source: "api"
+      };
+    }
+
+    return { products: getLocalProducts(), source: "local" };
+  } catch {
+    return { products: getLocalProducts(), source: "local" };
+  }
+}
+
+/**
+ * Registra una compra en `POST /api/orders` (cuando el backend está activo)
+ * o descuenta stock y guarda la orden localmente en `localStorage`.
+ */
+export async function createOrder({ source, apiPayload, receiptDraft, currentProducts }) {
+  if (source === "api") {
+    const response = await fetchWithTimeout(
+      `${API_BASE}/orders`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify(apiPayload)
+      },
+      8000
+    );
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const serverMsg =
+        data?.error || data?.message || "No se pudo registrar la compra en el servidor.";
+      throw new Error(serverMsg);
+    }
+
+    const backendOrderId = data?.id ?? data?.orderId ?? data?.order?.id;
+    const codigo = backendOrderId
+      ? `LV-${String(backendOrderId).padStart(4, "0")}`
+      : `LV-${String(Date.now()).slice(-4)}`;
+
+    return {
+      order: {
+        ...receiptDraft,
+        codigo,
+        fecha: formatDate(data?.created_at || new Date())
+      },
+      updatedProducts: null
+    };
+  }
+
+  // Modo local: validar y descontar stock en localStorage
+  const nextProducts = currentProducts.map((p) => ({ ...p }));
+  for (const item of receiptDraft.items) {
+    const prod = nextProducts.find((p) => p.id === item.producto_id);
+    if (!prod || prod.stock < item.cantidad) {
+      throw new Error(`Stock insuficiente para ${item.nombre}. Revisá tu carrito.`);
+    }
+  }
+
+  receiptDraft.items.forEach((item) => {
+    const prod = nextProducts.find((p) => p.id === item.producto_id);
+    if (prod) prod.stock -= item.cantidad;
+  });
+
+  saveLocalProducts(nextProducts);
+
+  const orders = readStorage(STORAGE_KEYS.ORDERS, []);
+  const nextNum = String((Array.isArray(orders) ? orders.length : 0) + 1).padStart(4, "0");
+  const order = {
+    ...receiptDraft,
+    codigo: `LV-${nextNum}`,
+    fecha: formatDate(new Date())
+  };
+
+  writeStorage(STORAGE_KEYS.ORDERS, [order, ...(Array.isArray(orders) ? orders : [])]);
+
+  return { order, updatedProducts: nextProducts };
+}
+
