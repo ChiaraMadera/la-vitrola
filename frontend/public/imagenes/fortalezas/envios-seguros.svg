@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#FAF3DF"/>
+  <rect x="18" y="18" width="364" height="364" fill="none" stroke="#640D14" stroke-width="2" opacity="0.22"/>
+
+  <!-- Cabecera editorial -->
+  <text x="34" y="54" font-family="monospace" font-size="13" font-weight="700" letter-spacing="3" fill="#AD2831">01 / LA VITROLA</text>
+  <text x="366" y="54" text-anchor="end" font-family="monospace" font-size="12" letter-spacing="2" fill="#640D14" opacity="0.72">SAFE PACK</text>
+  <line x1="34" y1="68" x2="366" y2="68" stroke="#640D14" stroke-width="1.5" opacity="0.25"/>
+
+  <!-- Disco protegido saliendo de caja reforzada (encuadrado arriba del borde de la batea) -->
+  <circle cx="200" cy="182" r="88" fill="#640D14"/>
+  <circle cx="200" cy="182" r="70" fill="none" stroke="#F3E6BD" stroke-width="1.5" opacity="0.22"/>
+  <circle cx="200" cy="182" r="52" fill="none" stroke="#F3E6BD" stroke-width="1.5" opacity="0.18"/>
+  <circle cx="200" cy="182" r="30" fill="#AD2831" stroke="#D8973C" stroke-width="2.5"/>
+  <circle cx="200" cy="182" r="6" fill="#FAF3DF"/>
+
+  <!-- Caja mailer anti-golpes frontal -->
+  <rect x="82" y="184" width="236" height="128" rx="6" fill="#D8973C" stroke="#640D14" stroke-width="3"/>
+  <path d="M82 214 L318 214" stroke="#640D14" stroke-width="2.5" opacity="0.32"/>
+
+  <!-- Esquinas reforzadas -->
+  <path d="M82 204 L82 184 L102 184" fill="none" stroke="#640D14" stroke-width="6"/>
+  <path d="M298 184 L318 184 L318 204" fill="none" stroke="#640D14" stroke-width="6"/>
+  <path d="M82 292 L82 312 L102 312" fill="none" stroke="#640D14" stroke-width="6"/>
+  <path d="M298 312 L318 312 L318 292" fill="none" stroke="#640D14" stroke-width="6"/>
+
+  <!-- Sello central -->
+  <rect x="132" y="232" width="136" height="46" rx="23" fill="#640D14"/>
+  <text x="200" y="260" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" letter-spacing="2" fill="#F3E6BD">ANTI-GOLPES</text>
+</svg>

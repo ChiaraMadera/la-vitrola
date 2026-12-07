@@ -1,0 +1,172 @@
+/* ==========================================================================
+   La Vitrola — 01. Base global y variables de diseño (:root)
+   Paleta, roles semánticos, tipografías, radios y espaciados centralizados.
+   ========================================================================== */
+
+:root {
+  /* Paleta base de marca */
+  --color-white: #FFFFFF;
+  --palette-beige: #F3E6BD;
+  --palette-cream: #FAF3DF;
+  --palette-paper: #FDF9EE;
+  --palette-apricot: #D8973C;
+  --palette-apricot-dark: #C28228;
+  --palette-candy: #FD9BB7;
+  --palette-red: #AD2831;
+  --palette-red-dark: #8F1E26;
+  --palette-cherry: #640D14;
+  --palette-cherry-deep: #4A080D;
+
+  /* Colores por rol semántico */
+  --color-bg-page: var(--palette-cream);
+  --color-bg-highlight: var(--palette-beige);
+  --color-bg-surface: var(--palette-paper);
+  --color-bg-inverse: var(--palette-cherry);
+  --color-text-primary: var(--palette-cherry);
+  --color-text-muted: #7C4448;
+  --color-text-inverse: var(--palette-beige);
+  --color-action-primary: var(--palette-red);
+  --color-action-primary-hover: var(--palette-red-dark);
+  --color-action-accent: var(--palette-apricot);
+  --color-action-accent-hover: var(--palette-apricot-dark);
+  --color-badge-vintage: var(--palette-apricot);
+  --color-badge-new: var(--palette-candy);
+  --color-badge-soldout: var(--palette-red);
+  --color-status-ok: #1F7A53;
+  --color-status-low: #A66510;
+  --color-status-out: var(--palette-red);
+
+  /* Bordes y sombras */
+  --border-soft: rgba(100, 13, 20, 0.14);
+  --border-strong: rgba(100, 13, 20, 0.28);
+  --shadow-sm: 0 4px 14px rgba(100, 13, 20, 0.08);
+  --shadow-md: 0 12px 28px rgba(100, 13, 20, 0.14);
+  --shadow-lg: 0 18px 40px rgba(74, 8, 13, 0.22);
+
+  /* Tipografías (mezcla editorial + cultura musical) */
+  --font-display: 'Syne', sans-serif;
+  --font-editorial: 'Fraunces', serif;
+  --font-body: 'Outfit', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+
+  /* Escala de espaciados repetidos */
+  --space-2xs: 0.35rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 4rem;
+
+  /* Radios de bordes */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-pill: 999px;
+
+  /* Layout y transiciones */
+  --container-max: 1220px;
+  --navbar-height: 100px;
+  --transition-fast: 0.2s ease;
+  --transition-smooth: 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  line-height: 1.55;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  flex: 1;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: var(--color-text-primary);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--space-lg);
+}
+
+.section {
+  padding: var(--space-2xl) 0;
+}
+
+.section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-bottom: var(--space-xl);
+}
+
+.section-eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-action-primary);
+  margin-bottom: var(--space-2xs);
+}
+
+.section-title {
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-weight: 800;
+}
+

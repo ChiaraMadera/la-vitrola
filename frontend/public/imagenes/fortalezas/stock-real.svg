@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#F3E6BD"/>
+  <rect x="18" y="18" width="364" height="364" fill="none" stroke="#640D14" stroke-width="2" opacity="0.22"/>
+
+  <!-- Cabecera -->
+  <text x="34" y="54" font-family="monospace" font-size="13" font-weight="700" letter-spacing="3" fill="#640D14">03 / LA VITROLA</text>
+  <text x="366" y="54" text-anchor="end" font-family="monospace" font-size="12" letter-spacing="2" fill="#AD2831" font-weight="700">STOCK EN VIVO</text>
+  <line x1="34" y1="68" x2="366" y2="68" stroke="#640D14" stroke-width="1.5" opacity="0.25"/>
+
+  <!-- Discos ordenados en estantería -->
+  <rect x="62" y="124" width="38" height="168" rx="4" fill="#640D14"/>
+  <rect x="112" y="148" width="38" height="144" rx="4" fill="#AD2831"/>
+  <rect x="162" y="110" width="38" height="182" rx="4" fill="#D8973C"/>
+  <rect x="212" y="138" width="38" height="154" rx="4" fill="#FD9BB7" stroke="#640D14" stroke-width="2"/>
+  <rect x="262" y="120" width="38" height="172" rx="4" fill="#640D14" transform="rotate(8 281 292)"/>
+
+  <!-- Base de estante -->
+  <rect x="44" y="290" width="312" height="14" rx="7" fill="#640D14"/>
+
+  <!-- Insignia circular de verificación -->
+  <circle cx="322" cy="134" r="34" fill="#AD2831" stroke="#FAF3DF" stroke-width="4"/>
+  <path d="M308 134 L318 144 L337 124" fill="none" stroke="#FAF3DF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
