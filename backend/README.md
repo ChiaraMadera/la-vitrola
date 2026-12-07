@@ -4,7 +4,7 @@ API REST de la tienda de vinilos. Está construida con Node.js, Express y SQLite
 
 ## Requisitos
 
-- Node.js 18 o superior
+- Node.js 20 o 22 LTS *(recomendado para compatibilidad con `better-sqlite3`)*
 - npm
 
 ## Estructura
@@ -58,13 +58,13 @@ La base de datos SQLite usa por defecto `backend/data/store.db` cuando ejecutas 
 
 Al iniciar el servidor, se crean automáticamente las tablas `products`, `orders` y `order_items` si todavía no existen.
 
-Para agregar tres vinilos de ejemplo a la base de datos, ejecuta:
+Para cargar los vinilos de ejemplo en la base de datos (3 clásicos base + 5 lanzamientos 2026), ejecuta:
 
 ```bash
 npm run seed
 ```
 
-El script agrega los mismos registros cada vez que se ejecuta; si ya los cargaste, no lo repitas para evitar duplicados.
+El script es idempotente: omite productos que ya existan por `(title, artist)` y completa portadas faltantes sin duplicar registros.
 
 ## Ejecución
 
