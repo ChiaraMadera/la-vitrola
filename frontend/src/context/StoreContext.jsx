@@ -50,7 +50,9 @@ export function StoreProvider({ children }) {
       setLoadingProducts(false);
     }
 
-    loadInitial();
+    loadInitial().catch(() => {
+      if (active) setLoadingProducts(false);
+    });
     return () => {
       active = false;
     };

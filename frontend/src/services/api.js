@@ -9,7 +9,15 @@
 import { INITIAL_PRODUCTS } from "../data/initialProducts";
 import { formatDate } from "../utils/formatters";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+const API_BASE = trimTrailingSlashes(import.meta.env.VITE_API_URL || "/api");
 const DATA_MODE = (import.meta.env.VITE_DATA_MODE || "auto").toLowerCase();
 
 export const STORAGE_KEYS = {

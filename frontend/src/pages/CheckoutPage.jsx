@@ -109,6 +109,19 @@ export function CheckoutPage() {
     return year > currentYear || (year === currentYear && month >= currentMonth);
   }
 
+  function isValidEmail(email) {
+    if (!email || email.includes(" ") || email.includes("\t") || email.includes("\n")) {
+      return false;
+    }
+    const atIndex = email.indexOf("@");
+    if (atIndex <= 0 || atIndex !== email.lastIndexOf("@")) return false;
+    const domain = email.slice(atIndex + 1);
+    const dotIndex = domain.lastIndexOf(".");
+    if (dotIndex <= 0 || dotIndex === domain.length - 1) return false;
+    const tld = domain.slice(dotIndex + 1);
+    return tld.length >= 2 && !domain.includes("..");
+  }
+
   function handleShippingSubmit(event) {
     event.preventDefault();
 
@@ -119,7 +132,7 @@ export function CheckoutPage() {
       setError("Ingresá tu nombre y apellido para continuar.");
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    if (!isValidEmail(email)) {
       setError("Ingresá un email válido para enviarte el comprobante.");
       return;
     }

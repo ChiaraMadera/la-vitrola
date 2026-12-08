@@ -109,7 +109,7 @@ export function HomePage() {
     if (!track) return 360;
     const firstCard = track.querySelector(".vinyl-card");
     if (!firstCard) return 360;
-    const gap = parseFloat(getComputedStyle(track).gap) || 24;
+    const gap = Number.parseFloat(getComputedStyle(track).gap) || 24;
     return firstCard.getBoundingClientRect().width + gap;
   }
 
