@@ -1,36 +1,95 @@
-# La Vitrola — Trabajo Final Integrador
+# La Vitrola — Tienda Virtual de Vinilos
 
-Aplicación web de tienda virtual de discos de vinilo desarrollada con React, Node.js, Express y SQLite.
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=000)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=fff)
+![Node.js](https://img.shields.io/badge/Node.js-20%20%7C%2022%20LTS-339933?logo=node.js&logoColor=fff)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=fff)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=fff)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=fff)
+
+Aplicación web **full stack** de una disquería online especializada en discos de vinilo vintage y lanzamientos nuevos. Permite explorar el catálogo, consultar fichas técnicas y stock en tiempo real, gestionar un carrito con control estricto de inventario y confirmar compras con descuento de stock transaccional en SQLite.
+
+> **Documentación detallada:** [Backend (`backend/README.md`)](./backend/README.md) · [Frontend (`frontend/README.md`)](./frontend/README.md) · [Planificación del TP (`docs/planificacion.md`)](./docs/planificacion.md)
+
+---
+
+## Tabla de contenidos
+
+- [Características principales](#características-principales)
+- [Stack tecnológico](#stack-tecnológico)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Inicio rápido](#inicio-rápido)
+- [Variables de entorno](#variables-de-entorno)
+- [API REST](#api-rest)
+- [Flujo de trabajo con Git](#flujo-de-trabajo-con-git)
+- [Equipo](#equipo)
+
+---
+
+## Características principales
+
+- **Catálogo con búsqueda y filtros:** filtrado por condición (*vintage* / *nuevo*), género musical, búsqueda con `debounce` y ordenamiento por destacados, precio o año.
+- **Detalle de vinilo en tiempo real:** consulta `GET /api/products/:id`, muestra ficha técnica, tracklist por lado y deshabilita la compra cuando no hay stock disponible.
+- **Carrito persistente con control de stock:** altas, modificación de cantidades sin superar el stock real, eliminación, vaciado, subtotales y total en vivo.
+- **Checkout guiado por pasos:** flujo `Envío → Pago → Confirmar → Comprobante` con validaciones de contacto, dirección y tarjeta, registro en `POST /api/orders` y actualización automática de stock.
+- **Persistencia transaccional:** las órdenes, sus ítems y el descuento de stock se ejecutan dentro de una transacción SQLite para evitar registros inconsistentes.
+
+---
+
+## Stack tecnológico
+
+| Capa | Tecnologías |
+| --- | --- |
+| **Frontend** | React 19, Vite 6, React Router 7, Context API, Bootstrap 5.3, CSS modular |
+| **Backend** | Node.js, Express, CORS, `dotenv` |
+| **Base de datos** | SQLite (`better-sqlite3`) con claves foráneas y restricciones `CHECK` |
+| **Herramientas** | Git, GitHub, Postman / Thunder Client |
+
+---
 
 ## Estructura del proyecto
 
 ```text
-tienda-vinilos/
-├── backend/          # API REST (Node.js + Express + SQLite)
-├── frontend/         # Interfaz web (React + Vite)
-└── docs/             # Documentación y planificación del TP
+la-vitrola/
+├── backend/              # API REST + esquema SQLite + seed idempotente (ver backend/README.md)
+├── frontend/             # SPA en React + Vite + proxy /api (ver frontend/README.md)
+├── docs/
+│   └── planificacion.md  # Planificación del TP, identidad visual, modelo de datos e historial
+└── README.md
 ```
 
-## Requisitos previos
+---
 
-- Node.js 18 o superior
+## Inicio rápido
+
+### Requisitos previos
+
+- **Node.js 20 o 22 LTS** *(recomendado: `better-sqlite3` puede fallar al compilar en versiones Current como Node 25/26)*
 - npm
 - Git
 
-## Instalación y ejecución local
+### 1. Clonar el repositorio
 
-### Backend
+```bash
+git clone <URL_DEL_REPOSITORIO>
+cd la-vitrola
+```
+
+### 2. Levantar el Backend (`http://localhost:3001`)
 
 ```bash
 cd backend
 cp .env.example .env
 npm install
+npm run seed
 npm run dev
 ```
 
-El servidor corre por defecto en `http://localhost:3001`.
+`npm run seed` es idempotente: carga los 8 vinilos iniciales (3 clásicos + 5 lanzamientos 2026) sin duplicar registros existentes.
 
-### Frontend
+### 3. Levantar el Frontend (`http://localhost:5173`)
+
+En otra terminal, desde la raíz del proyecto:
 
 ```bash
 cd frontend
@@ -38,70 +97,106 @@ npm install
 npm run dev
 ```
 
-La aplicación corre por defecto en `http://localhost:5173`.
+### 4. Verificar que todo funciona
 
-## Contrato de la API (acuerdo entre Frontend y Backend)
+- [ ] `GET http://localhost:3001/api/health` responde `200 OK`.
+- [ ] `http://localhost:5173` carga el catálogo desde SQLite a través del proxy `/api`.
+- [ ] Al confirmar una compra en `/checkout`, se muestra el comprobante `#VIT-XXXXXX` y el stock disminuye en la base de datos.
 
-### Modelo de producto (vinilo)
+---
+
+## Variables de entorno
+
+| Archivo | Variable | Valor por defecto | Descripción |
+| --- | --- | --- | --- |
+| `backend/.env` | `PORT` | `3001` | Puerto del servidor Express |
+| `backend/.env` | `ADMIN_KEY` | — | Clave requerida en el header `x-admin-key` para CRUD de productos |
+| `backend/.env` | `DB_PATH` | `./data/store.db` | Ruta del archivo SQLite (opcional) |
+| `frontend/.env` | `VITE_API_URL` | `/api` | URL base de la API (opcional; usa proxy de Vite) |
+| `frontend/.env` | `VITE_DATA_MODE` | `auto` | Modo de datos: `auto`, `api` o `local` |
+
+---
+
+## API REST
+
+| Método | Ruta | Descripción | Acceso |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Verifica estado del servidor | Público |
+| `GET` | `/api/products` | Lista todos los vinilos | Público |
+| `GET` | `/api/products/title?title=...` | Busca vinilos por título | Público |
+| `GET` | `/api/products/artist?artist=...` | Busca vinilos por artista | Público |
+| `GET` | `/api/products/genre?genre=...` | Filtra vinilos por género | Público |
+| `GET` | `/api/products/:id` | Obtiene el detalle de un vinilo | Público |
+| `POST` / `PUT` / `DELETE` | `/api/products` | Alta, edición y baja de catálogo | Admin (`x-admin-key`) |
+| `POST` | `/api/orders` | Valida stock, registra compra y descuenta stock | Público |
+
+<details>
+<summary><strong>Ver ejemplos de contrato JSON (<code>GET /api/products</code> y <code>POST /api/orders</code>)</strong></summary>
+
+#### Producto (`GET /api/products`)
 
 ```json
 {
   "id": 1,
   "title": "Abbey Road",
   "artist": "The Beatles",
-  "description": "Edición remasterizada en vinilo de 180g.",
+  "description": "Remastered 180g vinyl edition.",
+  "condition": "nuevo",
+  "genre_music": "Rock",
+  "year": 1969,
+  "featured": 1,
   "price": 45000,
   "stock": 5,
-  "imageUrl": "https://example.com/abbey-road.jpg"
+  "image_url": "https://coverartarchive.org/release-group/9162580e-5df4-32de-80cc-f45a8d8a9b1d/front-500"
 }
 ```
 
-### Endpoints
-
-| Método | Ruta | Descripción |
-| --- | --- | --- |
-| `GET` | `/api/health` | Verifica que el servidor esté activo |
-| `GET` | `/api/products` | Devuelve el listado de productos disponibles |
-| `GET` | `/api/products/:id` | Devuelve el detalle de un producto |
-| `POST` | `/api/orders` | Registra una compra, guarda su detalle y actualiza el stock |
-
-### Ejemplo de payload para `POST /api/orders`
+#### Request (`POST /api/orders`)
 
 ```json
 {
+  "customer": "Sofía Martínez",
+  "email": "sofia@ejemplo.com",
+  "shipping_method": "Envío a domicilio",
+  "address": "Av. Corrientes 1240, CABA (CP C1043)",
+  "payment_method": "Tarjeta de crédito / débito",
+  "discount": 0,
+  "shipping_cost": 4500,
   "items": [
     { "productId": 1, "quantity": 2 },
-    { "productId": 3, "quantity": 1 }
+    { "productId": 4, "quantity": 1 }
   ]
 }
 ```
 
-### Ejemplo de respuesta exitosa (`201 Created`)
+#### Response (`201 Created`)
 
 ```json
 {
-  "orderId": 10,
-  "createdAt": "2026-12-01T15:30:00.000Z",
-  "total": 125000,
-  "items": [
-    { "productId": 1, "title": "Abbey Road", "quantity": 2, "unitPrice": 45000, "subtotal": 90000 },
-    { "productId": 3, "title": "Dark Side of the Moon", "quantity": 1, "unitPrice": 35000, "subtotal": 35000 }
-  ]
+  "message": "Order created successfully",
+  "order_id": 10,
+  "code": "VIT-482910",
+  "total": 186500
 }
 ```
+
+</details>
+
+---
 
 ## Flujo de trabajo con Git
 
-1. Mantener `main` siempre estable y funcional.
-2. Cada integrante trabaja en su propia rama creada desde `main`:
-   - `feat/backend-api` (Integrante 1: Backend + SQLite)
-   - `feat/frontend-catalogo` (Integrante 2: Estructura, Home, Catálogo y Detalle)
-   - `feat/frontend-carrito` (Integrante 3: Carrito, Checkout, Integración API y Docs)
-3. Antes de empezar a trabajar cada día, actualizar desde `main`:
-   ```bash
-   git checkout main
-   git pull origin main
-   git checkout tu-rama
-   git merge main
-   ```
-4. Al terminar una funcionalidad, subir la rama y abrir un Pull Request hacia `main`.
+1. Mantener `main` estable y funcional.
+2. Trabajar en ramas de funcionalidad creadas desde `main` (`feat/...`).
+3. Sincronizar antes de empezar cada sesión (`git checkout main && git pull origin main && git checkout tu-rama && git merge main`).
+4. Abrir Pull Request hacia `main` al finalizar cada entrega.
+
+---
+
+## Equipo
+
+| Integrante | Rol | Rama principal |
+| --- | --- | --- |
+| **Katerin Sepúlveda Ibacache** | Backend y Base de Datos (Node.js, Express, SQLite) | `feat/backend-api` |
+| **Liberata del Carmen Aramayo** | Frontend: Estructura, Home, Catálogo y Diseño UI | `feat/frontend-catalogo` |
+| **Chiara Madera** | Frontend: Carrito, Checkout, Integración API y Documentación | `feat/carrito-checkout-integracion-api` |
