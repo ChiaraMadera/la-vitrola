@@ -1,9 +1,48 @@
 import crypto from "node:crypto";
 import db from "../db/database.js";
 
-// Codigo 
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function generateOrderCode() {
   return `VIT-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+}
+
+function normalizeRequiredString(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function consolidateOrderItems(items) {
+  const quantitiesByProductId = new Map();
+
+  for (const item of items) {
+    const rawId = item?.product_id ?? item?.productId ?? item?.id;
+    const productId = Number(rawId);
+    const quantity = Number(item?.quantity);
+
+    if (
+      !Number.isInteger(productId) ||
+      productId <= 0 ||
+      !Number.isInteger(quantity) ||
+      quantity <= 0
+    ) {
+      throw new HttpError(400, "ID de producto o cantidad inválidos");
+    }
+
+    quantitiesByProductId.set(
+      productId,
+      (quantitiesByProductId.get(productId) || 0) + quantity
+    );
+  }
+
+  return Array.from(quantitiesByProductId.entries()).map(([productId, quantity]) => ({
+    productId,
+    quantity,
+  }));
 }
 
 export function createOrder(req, res) {
@@ -16,10 +55,21 @@ export function createOrder(req, res) {
     discount = 0,
     shipping_cost = 0,
     items,
-  } = req.body;
+  } = req.body ?? {};
 
-  // Validar pago y envío
-  if (!customer || !email || !shipping_method || !address || !payment_method) {
+  const cleanCustomer = normalizeRequiredString(customer);
+  const cleanEmail = normalizeRequiredString(email);
+  const cleanShippingMethod = normalizeRequiredString(shipping_method);
+  const cleanAddress = normalizeRequiredString(address);
+  const cleanPaymentMethod = normalizeRequiredString(payment_method);
+
+  if (
+    !cleanCustomer ||
+    !cleanEmail ||
+    !cleanShippingMethod ||
+    !cleanAddress ||
+    !cleanPaymentMethod
+  ) {
     return res.status(400).json({
       message: "Faltan datos obligatorios del cliente, envío o método de pago",
     });
@@ -31,10 +81,17 @@ export function createOrder(req, res) {
     });
   }
 
-  // Descuento y envio
-  if (Number(discount) < 0 || Number(shipping_cost) < 0) {
+  const parsedDiscount = Number(discount);
+  const parsedShippingCost = Number(shipping_cost);
+
+  if (
+    !Number.isFinite(parsedDiscount) ||
+    parsedDiscount < 0 ||
+    !Number.isFinite(parsedShippingCost) ||
+    parsedShippingCost < 0
+  ) {
     return res.status(400).json({
-      message: "El descuento y el costo de envío no pueden ser negativos",
+      message: "El descuento y el costo de envío deben ser números mayores o iguales a 0",
     });
   }
 
@@ -52,53 +109,45 @@ export function createOrder(req, res) {
     `);
     const updateStock = db.prepare("UPDATE products SET stock = stock - ? WHERE id = ?");
 
-    const processOrder = db.transaction((orderItems) => {
+    const processOrder = db.transaction((rawItems) => {
+      const consolidatedItems = consolidateOrderItems(rawItems);
       let subtotal = 0;
       const preparedItems = [];
 
-      for (const item of orderItems) {
-        const productId = item.product_id ?? item.productId ?? item.id;
-        const quantity = Number(item.quantity);
-
-        if (!productId || !Number.isInteger(quantity) || quantity <= 0) {
-          throw { status: 400, message: "ID de producto o cantidad inválidos" };
-        }
-
+      for (const { productId, quantity } of consolidatedItems) {
         const product = getProduct.get(productId);
         if (!product) {
-          throw { status: 404, message: `El vinilo con ID ${productId} no existe` };
+          throw new HttpError(404, `El vinilo con ID ${productId} no existe`);
         }
 
         if (product.stock < quantity) {
-          throw {
-            status: 400,
-            message: `Stock insuficiente para "${product.title}" (disponible: ${product.stock})`,
-          };
+          throw new HttpError(
+            400,
+            `Stock insuficiente para "${product.title}" (disponible: ${product.stock})`
+          );
         }
 
         subtotal += product.price * quantity;
         preparedItems.push({ product, quantity });
       }
 
-      // Calcular total
-      const total = Math.max(0, subtotal - Number(discount) + Number(shipping_cost));
+      const total = Math.max(0, subtotal - parsedDiscount + parsedShippingCost);
       const code = generateOrderCode();
 
       const orderResult = insertOrder.run(
         code,
-        customer.trim(),
-        email.trim(),
-        shipping_method.trim(),
-        address.trim(),
-        payment_method.trim(),
-        Number(discount),
-        Number(shipping_cost),
+        cleanCustomer,
+        cleanEmail,
+        cleanShippingMethod,
+        cleanAddress,
+        cleanPaymentMethod,
+        parsedDiscount,
+        parsedShippingCost,
         total
       );
 
       const orderId = orderResult.lastInsertRowid;
 
-      // Guardar cada detalle y descontar stock
       for (const { product, quantity } of preparedItems) {
         insertOrderItem.run(orderId, product.id, quantity, product.price);
         updateStock.run(quantity, product.id);
@@ -116,10 +165,9 @@ export function createOrder(req, res) {
       total: result.total,
     });
   } catch (error) {
-    if (error.status) {
+    if (error instanceof HttpError) {
       return res.status(error.status).json({ message: error.message });
     }
     res.status(500).json({ message: "Error al procesar la compra", error: error.message });
   }
 }
-
