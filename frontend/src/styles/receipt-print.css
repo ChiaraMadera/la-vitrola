@@ -1,0 +1,151 @@
+/* ==========================================================================
+   La Vitrola — Estilos de impresión / descarga en PDF del comprobante
+   ========================================================================== */
+.receipt-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.receipt-print-brand,
+.receipt-print-footer {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  header,
+  nav,
+  footer,
+  .navbar,
+  .site-navbar,
+  .site-footer,
+  .page-header,
+  .steps-bar,
+  .receipt-actions,
+  .toast-container {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    font-size: 11pt;
+  }
+
+  main,
+  .section,
+  .container {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    background: #FFFFFF !important;
+  }
+
+  .receipt-card {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 16pt 18pt !important;
+    background: #FFFFFF !important;
+    border: 1.5px solid #222222 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #111111 !important;
+    break-inside: avoid;
+  }
+
+  .receipt-print-brand {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12pt;
+    padding-bottom: 10pt;
+    margin-bottom: 12pt;
+    border-bottom: 1.5px solid #222222;
+  }
+
+  .receipt-print-brand strong {
+    display: block;
+    font-size: 13pt;
+    letter-spacing: 0.08em;
+    color: #111111;
+    text-align: right;
+  }
+
+  .receipt-print-brand span {
+    display: block;
+    font-size: 8.5pt;
+    color: #555555;
+    text-align: right;
+  }
+
+  .receipt-print-logo {
+    height: 28pt;
+    width: auto;
+  }
+
+  .receipt-check {
+    width: 28pt;
+    height: 28pt;
+    font-size: 13pt;
+    margin-bottom: 6pt;
+    border: 1.5px solid #222222;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+
+  .receipt-header {
+    padding-bottom: 10pt;
+    margin-bottom: 10pt;
+    border-bottom: 1px dashed #666666;
+  }
+
+  .receipt-subtitle,
+  .receipt-meta,
+  .receipt-detail-label,
+  .checkout-line-meta {
+    color: #444444 !important;
+  }
+
+  .receipt-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    background: #F8F8F8 !important;
+    border: 1px solid #CCCCCC !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .receipt-transfer-note {
+    background: #F8F8F8 !important;
+    border: 1px solid #CCCCCC !important;
+    border-left: 3px solid #222222 !important;
+    color: #111111 !important;
+  }
+
+  .checkout-line {
+    border-bottom: 1px dashed #BBBBBB !important;
+    break-inside: avoid;
+  }
+
+  .receipt-total-bar {
+    border-top: 2px solid #111111 !important;
+    color: #111111 !important;
+  }
+
+  .receipt-print-footer {
+    display: block !important;
+    margin-top: 14pt;
+    padding-top: 8pt;
+    border-top: 1px dashed #999999;
+    text-align: center;
+    font-size: 8.5pt;
+    color: #555555;
+  }
+}
+
