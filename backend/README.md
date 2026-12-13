@@ -89,6 +89,8 @@ Todas las rutas están bajo el prefijo `/api`.
 | Método | Ruta | Descripción | Acceso |
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | Comprueba que el servidor responde | Público |
+| `GET` | `/api/docs` | Documentación interactiva Swagger UI (OpenAPI 3.0) | Público |
+| `GET` | `/api/docs.json` | Especificación OpenAPI 3.0 en JSON | Público |
 | `GET` | `/api/products` | Lista los productos | Público |
 | `GET` | `/api/products/title?title=abbey` | Busca productos por título | Público |
 | `GET` | `/api/products/artist?artist=beatles` | Busca productos por artista | Público |
@@ -149,3 +151,7 @@ curl -X POST http://localhost:3001/api/products \
 ```
 
 La compra, sus artículos y la reducción del stock se procesan dentro de una transacción. Si no hay stock suficiente o falla la operación, la compra no se completa parcialmente.
+
+## Documentación interactiva (Swagger / OpenAPI)
+
+Al iniciar el servidor, accedé a `http://localhost:3001/api/docs` para consultar los esquemas y probar cada endpoint en vivo (haciendo clic en **Authorize** e ingresando tu `ADMIN_KEY` para las rutas protegidas). También podés obtener la especificación OpenAPI 3.0 en JSON en `GET /api/docs.json`.

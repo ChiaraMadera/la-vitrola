@@ -9,9 +9,10 @@
     "seed": "node src/db/seed.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
+    "better-sqlite3": "^12.11.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^4.22.3"
+    "express": "^4.22.3",
+    "swagger-ui-express": "^5.0.1"
   }
 }
