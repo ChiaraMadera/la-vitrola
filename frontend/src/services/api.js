@@ -218,6 +218,72 @@ export async function fetchProductById(id) {
   }
 }
 
+const LOCAL_COUPONS = [
+  { code: "VINILO10", discount_type: "percent", discount_value: 10, min_subtotal: 0 },
+  { code: "VITROLA15", discount_type: "percent", discount_value: 15, min_subtotal: 100000 },
+  { code: "BIENVENIDA", discount_type: "fixed", discount_value: 8000, min_subtotal: 50000 }
+];
+
+/**
+ * Valida un cupón de descuento contra `POST /api/coupons/validate` (o reglas locales si source=local).
+ */
+export async function validateCoupon({ source, code, subtotal }) {
+  const cleanCode = typeof code === "string" ? code.trim().toUpperCase() : "";
+  if (!cleanCode) {
+    throw new Error("Ingresá un código de cupón.");
+  }
+
+  if (source === "api") {
+    const response = await fetchWithTimeout(
+      `${API_BASE}/coupons/validate`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({ code: cleanCode, subtotal })
+      },
+      5000
+    );
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.valid) {
+      throw new Error(data?.message || data?.error || "El cupón no es válido.");
+    }
+
+    return {
+      code: data.code,
+      discountType: data.discount_type,
+      discountValue: Number(data.discount_value),
+      discountAmount: Number(data.discount_amount),
+      minSubtotal: Number(data.min_subtotal || 0)
+    };
+  }
+
+  const found = LOCAL_COUPONS.find((item) => item.code === cleanCode);
+  if (!found) {
+    throw new Error(`El cupón "${cleanCode}" no existe.`);
+  }
+  if (subtotal < found.min_subtotal) {
+    throw new Error(
+      `El cupón "${found.code}" requiere un mínimo de compra de $${found.min_subtotal.toLocaleString("es-AR")}.`
+    );
+  }
+  const discountAmount =
+    found.discount_type === "percent"
+      ? Math.round(subtotal * (found.discount_value / 100))
+      : Math.min(subtotal, found.discount_value);
+
+  return {
+    code: found.code,
+    discountType: found.discount_type,
+    discountValue: found.discount_value,
+    discountAmount,
+    minSubtotal: found.min_subtotal
+  };
+}
+
 /**
  * Registra una compra en `POST /api/orders` (cuando el backend está activo)
  * o descuenta stock y guarda la orden localmente en `localStorage`.
@@ -255,12 +321,17 @@ export async function createOrder({ source, apiPayload, receiptDraft, currentPro
     const serverTotal = Number.isFinite(Number(data?.total))
       ? Number(data.total)
       : receiptDraft.total;
+    const serverDiscount = Number.isFinite(Number(data?.discount))
+      ? Number(data.discount)
+      : receiptDraft.descuento;
 
     return {
       order: {
         ...receiptDraft,
         order_id: backendOrderId,
         codigo,
+        cupon: data?.coupon_code ?? receiptDraft.cupon ?? null,
+        descuento: serverDiscount,
         total: serverTotal,
         fecha: formatDate(data?.created_at || new Date())
       },

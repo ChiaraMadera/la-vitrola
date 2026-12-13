@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { useStore } from "../context/StoreContext";
+import { validateCoupon } from "../services/api";
 import {
   calculateCheckoutTotals,
   formatPrice,
@@ -21,13 +22,17 @@ const STEP_LABELS = [
 ];
 
 export function CheckoutPage() {
-  const { enrichedCart, completeOrder } = useStore();
+  const { enrichedCart, completeOrder, dataSource } = useStore();
   const { items, totalAmount: subtotal } = enrichedCart;
 
   const [step, setStep] = useState("shipping");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState("");
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const [form, setForm] = useState({
     buyerName: "",
@@ -54,10 +59,41 @@ export function CheckoutPage() {
         subtotal,
         shippingMethod: form.shippingMethod,
         paymentMethod: form.paymentMethod,
-        installments: form.installments
+        installments: form.installments,
+        couponDiscount: appliedCoupon?.discountAmount || 0
       }),
-    [subtotal, form.shippingMethod, form.paymentMethod, form.installments]
+    [subtotal, form.shippingMethod, form.paymentMethod, form.installments, appliedCoupon]
   );
+
+  async function handleApplyCoupon(event) {
+    event.preventDefault();
+    if (validatingCoupon) return;
+
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError("Ingresá un código de cupón.");
+      return;
+    }
+
+    setValidatingCoupon(true);
+    setCouponError("");
+    try {
+      const validated = await validateCoupon({ source: dataSource, code, subtotal });
+      setAppliedCoupon(validated);
+      setCouponInput(validated.code);
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponError(err?.message || "No se pudo validar el cupón.");
+    } finally {
+      setValidatingCoupon(false);
+    }
+  }
+
+  function handleRemoveCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError("");
+  }
 
   function updateField(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -200,7 +236,7 @@ export function CheckoutPage() {
       shipping_method: totals.shipping.label,
       address: formattedAddress,
       payment_method: totals.payment.label,
-      discount: totals.discount,
+      coupon_code: appliedCoupon?.code || null,
       shipping_cost: totals.shippingCost,
       items: items.map(({ product, cantidad }) => ({
         productId: product.id,
@@ -215,6 +251,7 @@ export function CheckoutPage() {
       direccion: formattedAddress,
       pago: getPaymentSummaryText(),
       metodo_pago_id: totals.payment.id,
+      cupon: appliedCoupon?.code || null,
       subtotal: totals.subtotal,
       descuento: totals.discount,
       costo_envio: totals.shippingCost,
@@ -344,7 +381,10 @@ export function CheckoutPage() {
 
               {confirmedOrder.descuento > 0 ? (
                 <div className="checkout-line">
-                  <span>Descuento Transferencia (10%)</span>
+                  <span>
+                    Descuento aplicado
+                    {confirmedOrder.cupon ? ` (Cupón ${confirmedOrder.cupon})` : ""}
+                  </span>
                   <strong className="tabular-nums">−{formatPrice(confirmedOrder.descuento)}</strong>
                 </div>
               ) : null}
@@ -825,10 +865,60 @@ export function CheckoutPage() {
                   <strong className="tabular-nums">{formatPrice(totals.subtotal)}</strong>
                 </div>
 
-                {totals.discount > 0 ? (
+                <div className="summary-coupon-box">
+                  {appliedCoupon ? (
+                    <div className="summary-coupon-applied">
+                      <span>
+                        Cupón <strong className="mono">{appliedCoupon.code}</strong> aplicado
+                      </span>
+                      <button
+                        type="button"
+                        className="summary-coupon-remove"
+                        onClick={handleRemoveCoupon}
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  ) : (
+                    <form className="summary-coupon-form" onSubmit={handleApplyCoupon} noValidate>
+                      <input
+                        type="text"
+                        className="summary-coupon-input"
+                        aria-label="Código de cupón"
+                        placeholder="Cupón (ej. VINILO10)"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value);
+                          if (couponError) setCouponError("");
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        className="btn btn-accent btn-sm"
+                        disabled={validatingCoupon}
+                      >
+                        {validatingCoupon ? "..." : "Aplicar"}
+                      </button>
+                    </form>
+                  )}
+                  {couponError ? (
+                    <p className="summary-coupon-error" role="alert">
+                      {couponError}
+                    </p>
+                  ) : null}
+                </div>
+
+                {totals.paymentDiscount > 0 ? (
                   <div className="summary-row summary-discount">
                     <span>Descuento Transferencia (10%)</span>
-                    <strong className="tabular-nums">−{formatPrice(totals.discount)}</strong>
+                    <strong className="tabular-nums">−{formatPrice(totals.paymentDiscount)}</strong>
+                  </div>
+                ) : null}
+
+                {totals.couponDiscount > 0 && appliedCoupon ? (
+                  <div className="summary-row summary-discount">
+                    <span>Cupón {appliedCoupon.code}</span>
+                    <strong className="tabular-nums">−{formatPrice(totals.couponDiscount)}</strong>
                   </div>
                 ) : null}
 

@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import productsRouter from "./routes/products.routes.js";
 import ordersRouter from "./routes/orders.routes.js";
+import couponsRouter from "./routes/coupons.routes.js";
 
 export function createApp() {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp() {
 
   app.use("/api/products", productsRouter);
   app.use("/api/orders", ordersRouter);
+  app.use("/api/coupons", couponsRouter);
 
   return app;
 }

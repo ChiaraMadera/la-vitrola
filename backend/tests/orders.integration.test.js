@@ -107,7 +107,7 @@ describe("Orders API integration tests", () => {
   it("creates an order, persists order_items, and decrements product stock", async () => {
     const { status, body } = await postOrder(
       buildOrderPayload({
-        discount: 5000,
+        payment_method: "Transferencia Bancaria",
         shipping_cost: 3000,
         items: [{ productId: 1, quantity: 2 }],
       })
@@ -115,19 +115,37 @@ describe("Orders API integration tests", () => {
 
     assert.equal(status, 201);
     assert.match(body.code, /^VIT-[0-9A-F]{6}$/);
-    assert.equal(body.total, 88000);
+    assert.equal(body.subtotal, 90000);
+    assert.equal(body.discount, 9000);
+    assert.equal(body.total, 84000);
 
     const product = db.prepare("SELECT stock FROM products WHERE id = 1").get();
     assert.equal(product.stock, 3);
 
     const savedOrder = db.prepare("SELECT * FROM orders WHERE id = ?").get(body.order_id);
     assert.equal(savedOrder.code, body.code);
-    assert.equal(savedOrder.total, 88000);
+    assert.equal(savedOrder.discount, 9000);
+    assert.equal(savedOrder.total, 84000);
 
     const savedItems = db
       .prepare("SELECT product_id, quantity, unit_price FROM order_items WHERE order_id = ?")
       .all(body.order_id);
     assert.deepEqual(savedItems, [{ product_id: 1, quantity: 2, unit_price: 45000 }]);
+  });
+
+  it("ignores client-tampered discount when no valid coupon or transfer discount applies", async () => {
+    const { status, body } = await postOrder(
+      buildOrderPayload({
+        payment_method: "Tarjeta",
+        discount: 999999,
+        shipping_cost: 3000,
+        items: [{ productId: 1, quantity: 2 }],
+      })
+    );
+
+    assert.equal(status, 201);
+    assert.equal(body.discount, 0);
+    assert.equal(body.total, 93000);
   });
 
   it("rolls back the entire transaction when a later item has insufficient stock", async () => {
@@ -196,15 +214,12 @@ describe("Orders API integration tests", () => {
     assert.deepEqual(savedItems, [{ product_id: 1, quantity: 3, unit_price: 45000 }]);
   });
 
-  it("rejects non-numeric (NaN) or negative discount and shipping_cost with 400", async () => {
-    const nanDiscount = await postOrder(buildOrderPayload({ discount: "not-a-number" }));
-    assert.equal(nanDiscount.status, 400);
-
+  it("rejects non-numeric (NaN) or negative shipping_cost with 400", async () => {
     const nanShipping = await postOrder(buildOrderPayload({ shipping_cost: "free" }));
     assert.equal(nanShipping.status, 400);
 
-    const negativeDiscount = await postOrder(buildOrderPayload({ discount: -100 }));
-    assert.equal(negativeDiscount.status, 400);
+    const negativeShipping = await postOrder(buildOrderPayload({ shipping_cost: -100 }));
+    assert.equal(negativeShipping.status, 400);
   });
 
   it("rejects whitespace-only required customer/shipping fields with 400", async () => {

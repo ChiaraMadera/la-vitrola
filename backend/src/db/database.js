@@ -37,6 +37,7 @@ export function initDatabase() {
       shipping_method TEXT NOT NULL,
       address TEXT NOT NULL,
       payment_method TEXT NOT NULL,
+      coupon_code TEXT,
       discount REAL NOT NULL DEFAULT 0 CHECK (discount >= 0),
       shipping_cost REAL NOT NULL DEFAULT 0 CHECK (shipping_cost >= 0),
       total REAL NOT NULL CHECK (total >= 0)
@@ -51,7 +52,24 @@ export function initDatabase() {
       FOREIGN KEY (order_id) REFERENCES orders(id),
       FOREIGN KEY (product_id) REFERENCES products(id)
     );
+
+    CREATE TABLE IF NOT EXISTS coupons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      discount_type TEXT NOT NULL CHECK (discount_type IN ('percent', 'fixed')),
+      discount_value REAL NOT NULL CHECK (discount_value > 0),
+      min_subtotal REAL NOT NULL DEFAULT 0 CHECK (min_subtotal >= 0),
+      max_uses INTEGER CHECK (max_uses IS NULL OR max_uses > 0),
+      used_count INTEGER NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+      expires_at TEXT,
+      active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+    );
   `);
+
+  const orderColumns = db.prepare("PRAGMA table_info(orders)").all();
+  if (!orderColumns.some((col) => col.name === "coupon_code")) {
+    db.exec("ALTER TABLE orders ADD COLUMN coupon_code TEXT;");
+  }
 }
 
 export default db;
