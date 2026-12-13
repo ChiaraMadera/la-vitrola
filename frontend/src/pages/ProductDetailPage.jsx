@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AudioPreviewCard } from "../components/AudioPreviewCard";
 import { ConditionBadge } from "../components/ConditionBadge";
 import { EmptyState } from "../components/EmptyState";
 import { StockIndicator } from "../components/StockIndicator";
@@ -244,6 +245,8 @@ export function ProductDetailPage() {
                   </Link>
                 </div>
               </div>
+
+              <AudioPreviewCard product={product} />
             </div>
           </div>
         </div>
