@@ -198,3 +198,96 @@ export function createOrder(req, res) {
     res.status(500).json({ message: "Error al procesar la compra", error: error.message });
   }
 }
+
+function hydrateOrder(orderRow) {
+  const itemRows = db
+    .prepare(
+      `
+      SELECT
+        oi.product_id,
+        oi.quantity,
+        oi.unit_price,
+        p.title,
+        p.artist,
+        p.image_url
+      FROM order_items oi
+      LEFT JOIN products p ON p.id = oi.product_id
+      WHERE oi.order_id = ?
+      ORDER BY oi.id ASC
+    `
+    )
+    .all(orderRow.id);
+
+  const items = itemRows.map((row) => ({
+    product_id: row.product_id,
+    title: row.title || `Vinilo #${row.product_id}`,
+    artist: row.artist || "Catálogo histórico",
+    image_url: row.image_url || "",
+    quantity: row.quantity,
+    unit_price: row.unit_price,
+    subtotal: row.unit_price * row.quantity,
+  }));
+
+  const subtotal = items.reduce((acc, item) => acc + item.subtotal, 0);
+
+  return {
+    id: orderRow.id,
+    code: orderRow.code,
+    created_at: orderRow.created_at,
+    customer: orderRow.customer,
+    email: orderRow.email,
+    shipping_method: orderRow.shipping_method,
+    address: orderRow.address,
+    payment_method: orderRow.payment_method,
+    coupon_code: orderRow.coupon_code || null,
+    subtotal,
+    discount: orderRow.discount,
+    shipping_cost: orderRow.shipping_cost,
+    total: orderRow.total,
+    items,
+  };
+}
+
+export function getOrderByCode(req, res) {
+  try {
+    const rawCode = String(req.params?.code || "")
+      .trim()
+      .replace(/^#/, "")
+      .toUpperCase();
+
+    if (!rawCode) {
+      return res.status(400).json({ message: "Debes ingresar un código de orden válido" });
+    }
+
+    const orderRow = db
+      .prepare("SELECT * FROM orders WHERE UPPER(code) = ? LIMIT 1")
+      .get(rawCode);
+
+    if (!orderRow) {
+      return res.status(404).json({ message: `No se encontró ninguna orden con código "${rawCode}"` });
+    }
+
+    res.json(hydrateOrder(orderRow));
+  } catch (error) {
+    res.status(500).json({ message: "Error al consultar la orden", error: error.message });
+  }
+}
+
+export function getOrdersByEmail(req, res) {
+  try {
+    const email = normalizeRequiredString(req.query?.email);
+    if (!email) {
+      return res
+        .status(400)
+        .json({ message: "Debes enviar el parámetro email para consultar el historial de compras" });
+    }
+
+    const orderRows = db
+      .prepare("SELECT * FROM orders WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC, id DESC")
+      .all(email);
+
+    res.json(orderRows.map(hydrateOrder));
+  } catch (error) {
+    res.status(500).json({ message: "Error al obtener el historial de órdenes", error: error.message });
+  }
+}

@@ -404,6 +404,12 @@ export function CheckoutPage() {
               </div>
 
               <div className="receipt-actions">
+                <Link
+                  to={`/pedidos?code=${encodeURIComponent(confirmedOrder.codigo)}`}
+                  className="btn btn-accent"
+                >
+                  Ver en Mis pedidos
+                </Link>
                 <Link to="/catalogo" className="btn btn-primary">
                   Volver al catálogo
                 </Link>
