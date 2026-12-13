@@ -1810,3 +1810,58 @@
   }
 }
 
+
+/* Cupón de descuento en el resumen del checkout */
+.summary-coupon-box {
+  margin: var(--space-sm) 0;
+  padding: var(--space-sm) 0;
+  border-top: 1px dashed rgba(243, 230, 189, 0.25);
+  border-bottom: 1px dashed rgba(243, 230, 189, 0.25);
+}
+
+.summary-coupon-form {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.summary-coupon-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid rgba(243, 230, 189, 0.35);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--color-text-inverse);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.summary-coupon-input::placeholder {
+  color: rgba(243, 230, 189, 0.65);
+  text-transform: none;
+}
+
+.summary-coupon-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  font-size: 0.85rem;
+  color: var(--color-action-accent);
+}
+
+.summary-coupon-remove {
+  background: none;
+  border: none;
+  color: var(--color-text-inverse);
+  text-decoration: underline;
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.summary-coupon-error {
+  margin: var(--space-xs) 0 0;
+  font-size: 0.8rem;
+  color: var(--color-accent-pink, #fd9bb7);
+}
