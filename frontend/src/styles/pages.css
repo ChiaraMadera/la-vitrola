@@ -1865,3 +1865,34 @@
   font-size: 0.8rem;
   color: var(--color-accent-pink, #fd9bb7);
 }
+
+/* Toggle de stock y paginación en el catálogo */
+.catalog-stock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.catalog-stock-toggle input {
+  accent-color: var(--color-action-primary);
+  width: 1rem;
+  height: 1rem;
+}
+
+.catalog-pagination {
+  margin-top: var(--space-xl);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+}
+
+.catalog-pagination-info {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
