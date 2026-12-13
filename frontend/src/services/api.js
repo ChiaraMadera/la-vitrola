@@ -401,6 +401,79 @@ export async function validateCoupon({ source, code, subtotal }) {
   };
 }
 
+function normalizeOrderDetail(raw) {
+  return {
+    id: raw.id ?? null,
+    codigo: raw.code ?? raw.codigo ?? "",
+    fecha: formatDate(raw.created_at || raw.fecha || new Date()),
+    cliente: raw.customer ?? raw.cliente ?? "",
+    email: raw.email ?? "",
+    envio: raw.shipping_method ?? raw.envio ?? "",
+    direccion: raw.address ?? raw.direccion ?? "",
+    pago: raw.payment_method ?? raw.pago ?? "",
+    cupon: raw.coupon_code ?? raw.cupon ?? null,
+    subtotal: Number(raw.subtotal ?? 0),
+    descuento: Number(raw.discount ?? raw.descuento ?? 0),
+    costo_envio: Number(raw.shipping_cost ?? raw.costo_envio ?? 0),
+    total: Number(raw.total ?? 0),
+    items: Array.isArray(raw.items)
+      ? raw.items.map((item) => ({
+          producto_id: item.product_id ?? item.producto_id,
+          nombre: item.title ?? item.nombre ?? "Vinilo",
+          artista: item.artist ?? item.artista ?? "",
+          cantidad: Number(item.quantity ?? item.cantidad ?? 1),
+          precio_unitario: Number(item.unit_price ?? item.precio_unitario ?? 0),
+          subtotal: Number(item.subtotal ?? 0)
+        }))
+      : []
+  };
+}
+
+/**
+ * Consulta una orden por código (`GET /api/orders/:code`) o historial por email (`GET /api/orders?email=`).
+ */
+export async function lookupOrders({ source, query }) {
+  const clean = String(query || "").trim();
+  if (!clean) {
+    throw new Error("Ingresá un código de orden (ej. VIT-482910) o tu email.");
+  }
+
+  const isEmail = clean.includes("@");
+
+  if (source === "api") {
+    const url = isEmail
+      ? `${API_BASE}/orders?email=${encodeURIComponent(clean)}`
+      : `${API_BASE}/orders/${encodeURIComponent(clean.replace(/^#/, "").toUpperCase())}`;
+
+    const response = await fetchWithTimeout(url, {
+      headers: { Accept: "application/json" }
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 404) {
+      return [];
+    }
+    if (!response.ok) {
+      throw new Error(data?.message || data?.error || "No se pudo consultar el pedido.");
+    }
+
+    const list = Array.isArray(data) ? data : [data];
+    return list.map(normalizeOrderDetail);
+  }
+
+  const saved = readStorage(STORAGE_KEYS.ORDERS, []);
+  const orders = Array.isArray(saved) ? saved : [];
+  if (isEmail) {
+    return orders
+      .filter((order) => String(order.email || "").toLowerCase() === clean.toLowerCase())
+      .map(normalizeOrderDetail);
+  }
+  const targetCode = clean.replace(/^#/, "").toUpperCase();
+  return orders
+    .filter((order) => String(order.codigo || "").toUpperCase() === targetCode)
+    .map(normalizeOrderDetail);
+}
+
 /**
  * Registra una compra en `POST /api/orders` (cuando el backend está activo)
  * o descuenta stock y guarda la orden localmente en `localStorage`.
