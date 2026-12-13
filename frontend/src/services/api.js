@@ -175,6 +175,123 @@ export async function fetchProducts() {
   }
 }
 
+function filterAndPaginateLocally(products, { page, limit, q, condition, genre, sort, inStock }) {
+  const term = String(q || "").trim().toLowerCase();
+  const list = products.filter((p) => {
+    if (condition && condition !== "todos" && p.condicion !== condition) return false;
+    if (genre && genre !== "todos" && p.genero.toLowerCase() !== genre.toLowerCase()) return false;
+    if (inStock && p.stock <= 0) return false;
+    if (term) {
+      const haystack = `${p.artista} ${p.nombre} ${p.sello} ${p.genero}`.toLowerCase();
+      if (!haystack.includes(term)) return false;
+    }
+    return true;
+  });
+
+  const sorted = [...list];
+  switch (sort) {
+    case "precio-asc":
+      sorted.sort((a, b) => a.precio - b.precio);
+      break;
+    case "precio-desc":
+      sorted.sort((a, b) => b.precio - a.precio);
+      break;
+    case "anio-desc":
+      sorted.sort((a, b) => b.anio - a.anio);
+      break;
+    case "anio-asc":
+      sorted.sort((a, b) => a.anio - b.anio);
+      break;
+    default:
+      sorted.sort((a, b) => Number(b.destacado) - Number(a.destacado));
+  }
+
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const offset = (safePage - 1) * limit;
+  const genres = [...new Set(products.map((p) => p.genero))].sort((a, b) => a.localeCompare(b));
+
+  return {
+    items: sorted.slice(offset, offset + limit),
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      totalPages,
+      hasNext: safePage < totalPages,
+      hasPrev: safePage > 1
+    },
+    genres
+  };
+}
+
+/**
+ * Obtiene una página filtrada y ordenada del catálogo desde `GET /api/products?...`
+ * (o aplica la misma paginación en memoria si `source === "local"`).
+ */
+export async function fetchCatalogPage({
+  source,
+  fallbackProducts = [],
+  page = 1,
+  limit = 6,
+  q = "",
+  condition = "todos",
+  genre = "todos",
+  sort = "destacados",
+  inStock = false
+}) {
+  if (source !== "api") {
+    return filterAndPaginateLocally(fallbackProducts, {
+      page,
+      limit,
+      q,
+      condition,
+      genre,
+      sort,
+      inStock
+    });
+  }
+
+  const params = new URLSearchParams();
+  params.set("page", String(page));
+  params.set("limit", String(limit));
+  params.set("sort", sort || "destacados");
+  if (condition && condition !== "todos") params.set("condition", condition);
+  if (genre && genre !== "todos") params.set("genre", genre);
+  if (q && q.trim()) params.set("q", q.trim());
+  if (inStock) params.set("in_stock", "true");
+
+  const response = await fetchWithTimeout(`${API_BASE}/products?${params.toString()}`, {
+    headers: { Accept: "application/json" }
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const payload = await response.json();
+  const rawItems = Array.isArray(payload?.data)
+    ? payload.data
+    : Array.isArray(payload)
+      ? payload
+      : [];
+  const items = rawItems.map((item, idx) => normalizeProduct(item, idx));
+  const pagination = payload?.pagination || {
+    page: 1,
+    limit,
+    total: items.length,
+    totalPages: 1,
+    hasNext: false,
+    hasPrev: false
+  };
+  const genres = Array.isArray(payload?.filters?.genres)
+    ? payload.filters.genres
+    : [...new Set(items.map((p) => p.genero))].sort((a, b) => a.localeCompare(b));
+
+  return { items, pagination, genres };
+}
+
 /**
  * Obtiene el detalle actualizado de un vinilo desde `GET /api/products/:id`.
  */
