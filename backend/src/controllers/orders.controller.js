@@ -84,14 +84,29 @@ export function createOrder(req, res) {
     });
   }
 
+<<<<<<< Updated upstream
   const parsedShippingCost = Number(shipping_cost);
 
   if (!Number.isFinite(parsedShippingCost) || parsedShippingCost < 0) {
     return res.status(400).json({
       message: "El costo de envío debe ser un número mayor o igual a 0",
+=======
+  //Descuento y envio
+   const parsedDiscount = Number(discount);
+  const parsedShippingCost = Number(shipping_cost);
+
+  if (
+    !Number.isFinite(parsedDiscount) ||
+    parsedDiscount < 0 ||
+    !Number.isFinite(parsedShippingCost) ||
+    parsedShippingCost < 0
+  ) {
+    return res.status(400).json({
+      message: "El descuento y el costo de envío deben ser números válidos y no negativos",
+>>>>>>> Stashed changes
     });
   }
-
+  //
   try {
     const getProduct = db.prepare("SELECT * FROM products WHERE id = ?");
     const insertOrder = db.prepare(`
@@ -109,28 +124,59 @@ export function createOrder(req, res) {
       "UPDATE coupons SET used_count = used_count + 1 WHERE id = ?"
     );
 
+<<<<<<< Updated upstream
     const processOrder = db.transaction((rawItems) => {
       const consolidatedItems = consolidateOrderItems(rawItems);
       let subtotal = 0;
       const preparedItems = [];
 
       for (const { productId, quantity } of consolidatedItems) {
+=======
+    const processOrder = db.transaction((orderItems) => {
+    // suma id repetidos
+      const groupedItems = new Map();
+
+      for (const item of orderItems) {
+        const productId = item.product_id ?? item.productId ?? item.id;
+        const quantity = Number(item.quantity);
+
+        if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(quantity) || quantity <= 0) {
+          throw { status: 400, message: "ID de producto o cantidad inválidos" };
+        }
+
+        const currentQty = groupedItems.get(productId) || 0;
+        groupedItems.set(productId, currentQty + quantity);
+      }
+
+      // revisa stock
+      let subtotal = 0;
+      const preparedItems = [];
+        for (const [productId, quantity] of groupedItems.entries()) {
+>>>>>>> Stashed changes
         const product = getProduct.get(productId);
         if (!product) {
           throw new HttpError(404, `El vinilo con ID ${productId} no existe`);
         }
-
+        
         if (product.stock < quantity) {
+<<<<<<< Updated upstream
           throw new HttpError(
             400,
             `Stock insuficiente para "${product.title}" (disponible: ${product.stock})`
           );
+=======
+          throw {
+            status: 400,
+            message: `Stock insuficiente para "${product.title}" (solicitado: ${quantity}, (disponible: ${product.stock})`,
+          };
+>>>>>>> Stashed changes
         }
 
         subtotal += product.price * quantity;
         preparedItems.push({ product, quantity });
       }
 
+<<<<<<< Updated upstream
       const paymentDiscount = calculatePaymentDiscount(cleanPaymentMethod, subtotal);
       let appliedCoupon = null;
       let couponDiscount = 0;
@@ -143,10 +189,15 @@ export function createOrder(req, res) {
 
       const serverDiscount = Math.min(subtotal, paymentDiscount + couponDiscount);
       const total = Math.max(0, subtotal - serverDiscount + parsedShippingCost);
+=======
+      // Calcular total
+      const total = Math.max(0, subtotal -  parsedDiscount + parsedShippingCost);
+>>>>>>> Stashed changes
       const code = generateOrderCode();
 
       const orderResult = insertOrder.run(
         code,
+<<<<<<< Updated upstream
         cleanCustomer,
         cleanEmail,
         cleanShippingMethod,
@@ -154,6 +205,14 @@ export function createOrder(req, res) {
         cleanPaymentMethod,
         appliedCoupon ? appliedCoupon.code : null,
         serverDiscount,
+=======
+        customer.trim(),
+        email.trim(),
+        shipping_method.trim(),
+        address.trim(),
+        payment_method.trim(),
+        parsedDiscount,
+>>>>>>> Stashed changes
         parsedShippingCost,
         total
       );
