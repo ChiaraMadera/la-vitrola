@@ -77,6 +77,17 @@ export function VinylCard({ product }) {
           <StockIndicator stock={product.stock} />
         </div>
 
+        <div className="d-flex align-items-center gap-1 small mb-1" aria-label="Calificación del vinilo">
+          {product.reviewsCount > 0 ? (
+            <>
+              <span className="text-warning fw-bold">★ {product.ratingAvg.toFixed(1)}</span>
+              <span className="text-muted">({product.reviewsCount})</span>
+            </>
+          ) : (
+            <span className="text-muted">☆ Sin reseñas</span>
+          )}
+        </div>
+
         <div className="vinyl-card-actions">
           <Link to={`/producto/${product.id}`} className="btn btn-outline btn-sm">
             Ver detalle

@@ -76,6 +76,8 @@ export function normalizeProduct(raw, index = 0) {
 
   return {
     id: Number(raw.id),
+    ratingAvg: Number(raw.rating_avg ?? raw.ratingAvg ?? 0),
+    reviewsCount: Number(raw.reviews_count ?? raw.reviewsCount ?? 0),
     nombre: raw.title ?? raw.nombre ?? "Vinilo sin título",
     artista: raw.artist ?? raw.artista ?? "Artista desconocido",
     descripcion:
@@ -587,6 +589,48 @@ export async function subscribeStockAlert(productId, email) {
 
   if (!response.ok) {
     throw new Error(data?.message || data?.error || "No se pudo registrar el aviso.");
+  }
+
+  return data;
+}
+
+//reseña
+export async function fetchProductReviews(productId) {
+  const response = await fetchWithTimeout(
+    `${API_BASE}/products/${encodeURIComponent(productId)}/reviews`,
+    { headers: { Accept: "application/json" } }
+  );
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data?.message || "No se pudieron cargar las reseñas.");
+  }
+
+  return {
+    reviews: Array.isArray(data?.reviews) ? data.reviews : [],
+    summary: data?.summary || { count: 0, average: 0 },
+  };
+}
+
+export async function createProductReview(productId, reviewData) {
+  const response = await fetchWithTimeout(
+    `${API_BASE}/products/${encodeURIComponent(productId)}/reviews`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(reviewData),
+    },
+    8000
+  );
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data?.message || data?.error || "No se pudo publicar la reseña.");
   }
 
   return data;
