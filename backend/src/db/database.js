@@ -64,6 +64,35 @@ export function initDatabase() {
       expires_at TEXT,
       active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
     );
+
+    CREATE TABLE IF NOT EXISTS stock_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      notified INTEGER NOT NULL DEFAULT 0 CHECK (notified IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      author TEXT NOT NULL,
+      rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+      comment TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    );
+
+    CREATE VIEW IF NOT EXISTS products_with_ratings AS
+    SELECT
+      p.*,
+      COUNT(r.id) AS reviews_count,
+      COALESCE(ROUND(AVG(r.rating), 1), 0) AS rating_avg
+    FROM products p
+    LEFT JOIN reviews r ON r.product_id = p.id
+    GROUP BY p.id;
+
   `);
 
   const orderColumns = db.prepare("PRAGMA table_info(orders)").all();

@@ -13,6 +13,8 @@ function mapProduct(row) {
     price: row.price,
     stock: row.stock,
     image_url: row.image_url,
+    rating_avg: Number(row.rating_avg || 0),
+    reviews_count: Number(row.reviews_count || 0),
   };
 }
 
@@ -49,7 +51,7 @@ export function getAllProducts(req, res) {
     );
 
     if (!usePaginatedMode) {
-      const rows = db.prepare("SELECT * FROM products").all();
+      const rows = db.prepare("SELECT * FROM products_with_ratings").all();
       return res.json(rows.map(mapProduct));
     }
 
@@ -98,7 +100,7 @@ export function getAllProducts(req, res) {
     const offset = (page - 1) * limit;
 
     const rows = db
-      .prepare(`SELECT * FROM products ${whereClause} ORDER BY ${orderByClause} LIMIT ? OFFSET ?`)
+      .prepare(`SELECT * FROM products_with_ratings ${whereClause} ORDER BY ${orderByClause} LIMIT ? OFFSET ?`)
       .all(...params, limit, offset);
 
     const genreRows = db
@@ -134,7 +136,7 @@ export function searchProductsByTitle(req, res) {
     }
 
     const rows = db
-      .prepare("SELECT * FROM products WHERE title LIKE ?")
+      .prepare("SELECT * FROM products_with_ratings WHERE title LIKE ?")
       .all(`%${title.trim()}%`);
 
     res.json(rows.map(mapProduct));
@@ -153,7 +155,7 @@ export function getProductsByArtist(req, res) {
     }
 
     const rows = db
-      .prepare("SELECT * FROM products WHERE artist LIKE ?")
+      .prepare("SELECT * FROM products_with_ratings WHERE artist LIKE ?")
       .all(`%${artist.trim()}%`);
 
     res.json(rows.map(mapProduct));
@@ -172,7 +174,7 @@ export function getProductsByGenre(req, res) {
     }
 
     const rows = db
-      .prepare("SELECT * FROM products WHERE genre_music LIKE ?")
+      .prepare("SELECT * FROM products_with_ratings WHERE genre_music LIKE ?")
       .all(`%${genre.trim()}%`);
 
     res.json(rows.map(mapProduct));
@@ -185,7 +187,7 @@ export function getProductsByGenre(req, res) {
 export function getProductById(req, res) {
   try {
     const { id } = req.params;
-    const row = db.prepare("SELECT * FROM products WHERE id = ?").get(id);
+    const row = db.prepare("SELECT * FROM products_with_ratings WHERE id = ?").get(id);
 
     if (!row) {
       return res.status(404).json({ message: "Producto no encontrado" });
@@ -345,3 +347,112 @@ export function deleteProduct(req, res) {
     res.status(500).json({ message: "Error al eliminar el producto", error: error.message });
   }
 }
+
+//Notificacion alerta
+export function createStockAlert(req, res) {
+  try {
+    const { id } = req.params;
+    const email = String(req.body?.email || "").trim().toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ message: "Por favor ingresa un correo electrónico válido." });
+    }
+
+    const product = db.prepare("SELECT id, title, stock FROM products WHERE id = ?").get(id);
+    if (!product) {
+      return res.status(404).json({ message: "El vinilo no existe." });
+    }
+
+    if (product.stock > 0) {
+      return res.status(400).json({ message: "Este vinilo aún tiene unidades disponibles." });
+    }
+
+    const existing = db
+      .prepare("SELECT id FROM stock_alerts WHERE product_id = ? AND email = ? AND notified = 0")
+      .get(product.id, email);
+
+    if (existing) {
+      return res.status(200).json({
+        message: "Ya tienes un aviso activo para este vinilo con ese correo.",
+      });
+    }
+
+    db.prepare("INSERT INTO stock_alerts (product_id, email) VALUES (?, ?)").run(
+      product.id,
+      email
+    );
+
+    res.status(201).json({
+      message: `¡Listo! Te avisaremos a ${email} cuando vuelva "${product.title}".`,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error al registrar el aviso de stock", error: error.message });
+  }
+}
+
+//reseña
+export function getProductReviews(req, res) {
+  try {
+    const { id } = req.params;
+    const product = db.prepare("SELECT id FROM products WHERE id = ?").get(id);
+
+    if (!product) {
+      return res.status(404).json({ message: "El vinilo no existe." });
+    }
+
+    const reviews = db
+      .prepare("SELECT id, product_id, author, rating, comment, created_at FROM reviews WHERE product_id = ? ORDER BY id DESC")
+      .all(id);
+
+    const stats = db
+      .prepare("SELECT COUNT(*) as count, AVG(rating) as average FROM reviews WHERE product_id = ?")
+      .get(id);
+
+    res.json({
+      reviews,
+      summary: {
+        count: stats.count || 0,
+        average: stats.average ? Number(stats.average.toFixed(1)) : 0,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error al obtener las reseñas", error: error.message });
+  }
+}
+export function createProductReview(req, res) {
+  try {
+    const { id } = req.params;
+    const author = String(req.body?.author || "").trim();
+    const comment = String(req.body?.comment || "").trim();
+    const rating = Number(req.body?.rating);
+
+    if (!author || !comment) {
+      return res.status(400).json({ message: "Tu nombre y comentario son obligatorios." });
+    }
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ message: "La calificación debe ser entre 1 y 5 estrellas." });
+    }
+
+    const product = db.prepare("SELECT id FROM products WHERE id = ?").get(id);
+    if (!product) {
+      return res.status(404).json({ message: "El vinilo no existe." });
+    }
+
+    const result = db
+      .prepare("INSERT INTO reviews (product_id, author, rating, comment) VALUES (?, ?, ?, ?)")
+      .run(product.id, author, rating, comment);
+
+    const newReview = db
+      .prepare("SELECT id, product_id, author, rating, comment, created_at FROM reviews WHERE id = ?")
+      .get(result.lastInsertRowid);
+
+    res.status(201).json({
+      message: "Reseña publicada exitosamente",
+      review: newReview,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error al guardar la reseña", error: error.message });
+  }
+}
+

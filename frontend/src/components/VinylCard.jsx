@@ -5,10 +5,11 @@ import { ConditionBadge } from "./ConditionBadge";
 import { StockIndicator } from "./StockIndicator";
 
 export function VinylCard({ product }) {
-  const { getCartQuantityFor, addToCart } = useStore();
+  const { getCartQuantityFor, addToCart, isFavorite, toggleFavorite } = useStore();
   const inCart = getCartQuantityFor(product.id);
   const soldOut = product.stock <= 0;
   const atLimit = !soldOut && inCart >= product.stock;
+  const liked = isFavorite(product.id);
 
   let addBtnLabel = "Añadir";
   if (soldOut) addBtnLabel = "Agotado";
@@ -23,6 +24,27 @@ export function VinylCard({ product }) {
             {product.genero} · {product.anio}
           </span>
         </div>
+
+        <button
+          type="button"
+          className={`vinyl-fav-btn${liked ? " is-active" : ""}`}
+          onClick={() => toggleFavorite(product.id)}
+          aria-label={liked ? `Quitar ${product.nombre} de favoritos` : `Guardar ${product.nombre} en favoritos`}
+          aria-pressed={liked}
+          title={liked ? "Quitar de favoritos" : "Guardar en favoritos"}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill={liked ? "currentColor" : "none"}
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </button>
 
         <Link
           to={`/producto/${product.id}`}
@@ -53,6 +75,17 @@ export function VinylCard({ product }) {
         <div className="vinyl-meta-row">
           <span className="vinyl-price tabular-nums">{formatPrice(product.precio)}</span>
           <StockIndicator stock={product.stock} />
+        </div>
+
+        <div className="d-flex align-items-center gap-1 small mb-1" aria-label="Calificación del vinilo">
+          {product.reviewsCount > 0 ? (
+            <>
+              <span className="text-warning fw-bold">★ {product.ratingAvg.toFixed(1)}</span>
+              <span className="text-muted">({product.reviewsCount})</span>
+            </>
+          ) : (
+            <span className="text-muted">☆ Sin reseñas</span>
+          )}
         </div>
 
         <div className="vinyl-card-actions">

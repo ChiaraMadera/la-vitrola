@@ -91,7 +91,7 @@ export function createOrder(req, res) {
       message: "El costo de envío debe ser un número mayor o igual a 0",
     });
   }
-
+  
   try {
     const getProduct = db.prepare("SELECT * FROM products WHERE id = ?");
     const insertOrder = db.prepare(`
@@ -119,7 +119,7 @@ export function createOrder(req, res) {
         if (!product) {
           throw new HttpError(404, `El vinilo con ID ${productId} no existe`);
         }
-
+        
         if (product.stock < quantity) {
           throw new HttpError(
             400,
