@@ -23,7 +23,8 @@ const DATA_MODE = (import.meta.env.VITE_DATA_MODE || "auto").toLowerCase();
 export const STORAGE_KEYS = {
   PRODUCTS: "la_vitrola_react_products_v1",
   CART: "la_vitrola_cart_v2",
-  ORDERS: "la_vitrola_orders_v1"
+  ORDERS: "la_vitrola_orders_v1",
+  FAVORITES: "la_vitrola_favorites_v1"
 };
 
 export function readStorage(key, fallback) {
@@ -557,4 +558,12 @@ export async function createOrder({ source, apiPayload, receiptDraft, currentPro
 
   return { order, updatedProducts: nextProducts };
 }
+// favorito
+export function readFavoriteIds() {
+  const saved = readStorage(STORAGE_KEYS.FAVORITES, []);
+  return Array.isArray(saved) ? saved.map(Number) : [];
+}
 
+export function writeFavoriteIds(ids) {
+  writeStorage(STORAGE_KEYS.FAVORITES, ids);
+}
