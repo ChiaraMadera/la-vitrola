@@ -6,6 +6,8 @@ import { StockIndicator } from "../components/StockIndicator";
 import { VinylCard } from "../components/VinylCard";
 import { useStore } from "../context/StoreContext";
 import { formatPrice } from "../utils/formatters";
+import { useToast } from "../context/ToastContext";
+import { subscribeStockAlert } from "../services/api";
 
 export function ProductDetailPage() {
   const { id } = useParams();
@@ -20,6 +22,33 @@ export function ProductDetailPage() {
 
   const [fetchedProduct, setFetchedProduct] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+
+  const { showToast } = useToast();
+  const [alertEmail, setAlertEmail] = useState("");
+  const [sendingAlert, setSendingAlert] = useState(false);
+  const [alertConfirmedMsg, setAlertConfirmedMsg] = useState("");
+
+  useEffect(() => {
+    setAlertEmail("");
+    setAlertConfirmedMsg("");
+  }, [id]);
+
+  async function handleStockAlertSubmit(e) {
+    e.preventDefault();
+    if (!product) return;
+
+    setSendingAlert(true);
+    try {
+      const res = await subscribeStockAlert(product.id, alertEmail);
+      setAlertConfirmedMsg(res.message);
+      setAlertEmail("");
+      showToast("Aviso de reposición registrado");
+    } catch (error) {
+      showToast(error.message, "warn");
+    } finally {
+      setSendingAlert(false);
+    }
+  }
 
   useEffect(() => {
     if (!id) {
@@ -243,6 +272,38 @@ export function ProductDetailPage() {
                     Ver carrito
                   </Link>
                 </div>
+                {/*Formulario alerta */}
+                {product.stock <= 0 ? (
+                <form onSubmit={handleStockAlertSubmit} className="mt-3 pt-3 border-top">
+                  <label htmlFor="stock-alert-email" className="form-label small fw-semibold mb-1">
+                    ¿Querés que te avisemos cuando vuelva a entrar este vinilo?
+                  </label>
+                  <div className="d-flex gap-2">
+                    <input
+                      id="stock-alert-email"
+                      type="email"
+                      className="form-control form-control-sm"
+                      placeholder="tu@correo.com"
+                      value={alertEmail}
+                      onChange={(e) => setAlertEmail(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm text-nowrap"
+                      disabled={sendingAlert}
+                    >
+                      {sendingAlert ? "Guardando..." : "Avisarme"}
+                    </button>
+                  </div>
+                  {alertConfirmedMsg ? (
+                    <small className="text-success d-block mt-2 fw-medium">
+                      {alertConfirmedMsg}
+                    </small>
+                  ) : null}
+                </form>
+              ) : null}
+
               </div>
             </div>
           </div>

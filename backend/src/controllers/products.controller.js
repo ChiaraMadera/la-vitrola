@@ -345,3 +345,45 @@ export function deleteProduct(req, res) {
     res.status(500).json({ message: "Error al eliminar el producto", error: error.message });
   }
 }
+
+//Notificacion alerta
+export function createStockAlert(req, res) {
+  try {
+    const { id } = req.params;
+    const email = String(req.body?.email || "").trim().toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ message: "Por favor ingresa un correo electrónico válido." });
+    }
+
+    const product = db.prepare("SELECT id, title, stock FROM products WHERE id = ?").get(id);
+    if (!product) {
+      return res.status(404).json({ message: "El vinilo no existe." });
+    }
+
+    if (product.stock > 0) {
+      return res.status(400).json({ message: "Este vinilo aún tiene unidades disponibles." });
+    }
+
+    const existing = db
+      .prepare("SELECT id FROM stock_alerts WHERE product_id = ? AND email = ? AND notified = 0")
+      .get(product.id, email);
+
+    if (existing) {
+      return res.status(200).json({
+        message: "Ya tienes un aviso activo para este vinilo con ese correo.",
+      });
+    }
+
+    db.prepare("INSERT INTO stock_alerts (product_id, email) VALUES (?, ?)").run(
+      product.id,
+      email
+    );
+
+    res.status(201).json({
+      message: `¡Listo! Te avisaremos a ${email} cuando vuelva "${product.title}".`,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error al registrar el aviso de stock", error: error.message });
+  }
+}

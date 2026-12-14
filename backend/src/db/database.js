@@ -64,6 +64,15 @@ export function initDatabase() {
       expires_at TEXT,
       active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
     );
+
+    CREATE TABLE IF NOT EXISTS stock_alerts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      email TEXT NOT NULL,
+      notified INTEGER NOT NULL DEFAULT 0 CHECK (notified IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    );
   `);
 
   const orderColumns = db.prepare("PRAGMA table_info(orders)").all();

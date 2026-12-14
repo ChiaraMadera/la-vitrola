@@ -567,3 +567,28 @@ export function readFavoriteIds() {
 export function writeFavoriteIds(ids) {
   writeStorage(STORAGE_KEYS.FAVORITES, ids);
 }
+
+//eviar correo
+export async function subscribeStockAlert(productId, email) {
+  const response = await fetchWithTimeout(
+    `${API_BASE}/products/${encodeURIComponent(productId)}/stock-alert`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ email }),
+    },
+    8000
+  );
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data?.message || data?.error || "No se pudo registrar el aviso.");
+  }
+
+  return data;
+}
+
