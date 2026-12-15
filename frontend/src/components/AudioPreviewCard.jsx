@@ -18,6 +18,25 @@ function normalizeMatchText(str) {
  *   (pública, gratuita y sin clave), filtrando versiones instrumentales o covers.
  * - Si no hay resultado o no hay conexión, mantiene visibles los accesos a Spotify y YouTube.
  */
+function stripParentheticals(value) {
+  const text = String(value || "");
+  let result = "";
+  let depth = 0;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")" && depth > 0) {
+      depth -= 1;
+    } else if (depth === 0) {
+      result += ch;
+    }
+  }
+
+  return result.trim();
+}
+
 export function AudioPreviewCard({ product }) {
   const audioRef = useRef(null);
   const [preview, setPreview] = useState(() =>
@@ -53,9 +72,9 @@ export function AudioPreviewCard({ product }) {
       setLoadingPreview(true);
       setPreview(null);
 
-      const cleanArtist = String(product.artista || "").replace(/\s*\([^)]*\)/g, "").trim();
-      const cleanTrack = String(firstTrack || "").replace(/\s*\([^)]*\)/g, "").trim();
-      const cleanAlbum = String(product.nombre || "").replace(/\s*\([^)]*\)/g, "").trim();
+      const cleanArtist = stripParentheticals(product.artista);
+      const cleanTrack = stripParentheticals(firstTrack);
+      const cleanAlbum = stripParentheticals(product.nombre);
       const artistWords = normalizeMatchText(cleanArtist)
         .split(/\s+/)
         .filter((word) => word.length > 2);
@@ -106,7 +125,9 @@ export function AudioPreviewCard({ product }) {
       }
     }
 
-    fetchPreview();
+    fetchPreview().catch(() => {
+      setLoadingPreview(false);
+    });
 
     return () => {
       clearTimeout(timer);
