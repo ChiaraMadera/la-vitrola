@@ -6,6 +6,7 @@ import { EmptyState } from "../components/EmptyState";
 import { StockIndicator } from "../components/StockIndicator";
 import { VinylCard } from "../components/VinylCard";
 import { useStore } from "../context/StoreContext";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { formatPrice } from "../utils/formatters";
 
 export function ProductDetailPage() {
@@ -66,13 +67,35 @@ export function ProductDetailPage() {
     setSelectedQty(1);
   }, [id]);
 
-  useEffect(() => {
-    if (product) {
-      document.title = `${product.nombre} — La Vitrola`;
-    } else {
-      document.title = "Detalle del vinilo — La Vitrola";
-    }
+  const productJsonLd = useMemo(() => {
+    if (!product) return null;
+    return {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: `${product.nombre} — ${product.artista}`,
+      description: product.descripcion,
+      image: product.imagen_url,
+      brand: {
+        "@type": "MusicGroup",
+        name: product.artista
+      },
+      offers: {
+        "@type": "Offer",
+        priceCurrency: "ARS",
+        price: product.precio,
+        availability:
+          product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock"
+      }
+    };
   }, [product]);
+
+  usePageMeta({
+    title: product ? `${product.nombre} (${product.artista}) — La Vitrola` : "Detalle del vinilo — La Vitrola",
+    description: product
+      ? `${product.nombre} de ${product.artista} (${product.anio}) en vinilo ${product.condicion}. ${product.descripcion}`
+      : "Consultá la ficha técnica, lista de canciones y stock disponible en La Vitrola.",
+    jsonLd: productJsonLd
+  });
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];
@@ -94,6 +117,7 @@ export function ProductDetailPage() {
         <div className="container">
           <EmptyState
             spinning
+            headingLevel="h1"
             title="Cargando ficha del vinilo..."
             description="Obteniendo detalles de la edición y stock actualizado."
           />
@@ -107,6 +131,7 @@ export function ProductDetailPage() {
       <section className="section">
         <div className="container">
           <EmptyState
+            headingLevel="h1"
             title="Vinilo no encontrado"
             description="El disco que buscás no existe o fue retirado del catálogo."
             action={
@@ -158,7 +183,13 @@ export function ProductDetailPage() {
             <div className="detail-stage">
               <div className="detail-vinyl-pack">
                 <div className="vinyl-sleeve-cover detail-sleeve-cover">
-                  <img src={product.imagen_url} alt={`Portada de ${product.nombre}`} />
+                  <img
+                    src={product.imagen_url}
+                    alt={`Portada de ${product.nombre} de ${product.artista}`}
+                    width="460"
+                    height="460"
+                    fetchPriority="high"
+                  />
                 </div>
                 <div
                   className={`vinyl-disc-peek ${product.edicionClase || "edition-classic"}`}

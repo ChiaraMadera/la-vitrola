@@ -10,7 +10,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4>Navegación</h4>
+            <h2 className="footer-heading">Navegación</h2>
             <ul className="footer-links">
               <li>
                 <Link to="/">Inicio</Link>
@@ -28,7 +28,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4>Tu compra</h4>
+            <h2 className="footer-heading">Tu compra</h2>
             <ul className="footer-links">
               <li>
                 <Link to="/carrito">Carrito de compras</Link>

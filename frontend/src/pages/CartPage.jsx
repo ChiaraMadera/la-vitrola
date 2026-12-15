@@ -1,17 +1,19 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ConditionBadge } from "../components/ConditionBadge";
 import { EmptyState } from "../components/EmptyState";
 import { useStore } from "../context/StoreContext";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { formatPrice } from "../utils/formatters";
 
 export function CartPage() {
   const { enrichedCart, updateCartItemQty, removeFromCart, clearCart } = useStore();
   const { items, totalUnits, totalAmount, freeShipping } = enrichedCart;
 
-  useEffect(() => {
-    document.title = "Tu Carrito — La Vitrola";
-  }, []);
+  usePageMeta({
+    title: "Tu Carrito — La Vitrola",
+    description: "Revisá los vinilos seleccionados, ajustá cantidades según stock y continuá al checkout.",
+    noindex: true
+  });
 
   return (
     <>
@@ -19,8 +21,8 @@ export function CartPage() {
         <div className="container">
           <nav className="breadcrumb" aria-label="Ruta">
             <Link to="/">Inicio</Link>
-            <span>/</span>
-            <span>Carrito</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Carrito</span>
           </nav>
 
           <div className="page-header-row">
@@ -57,7 +59,14 @@ export function CartPage() {
                         to={`/producto/${product.id}`}
                         className={`cart-item-thumb ${product.edicionClase || "edition-classic"}`}
                       >
-                        <img src={product.imagen_url} alt={product.nombre} />
+                        <img
+                          src={product.imagen_url}
+                          alt={product.nombre}
+                          width="96"
+                          height="96"
+                          loading="lazy"
+                          decoding="async"
+                        />
                       </Link>
 
                       <div className="cart-item-info">

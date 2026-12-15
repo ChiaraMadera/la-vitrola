@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /carrito
+Disallow: /checkout
+Disallow: /pedidos
