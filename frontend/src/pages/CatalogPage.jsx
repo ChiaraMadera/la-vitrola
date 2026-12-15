@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { VinylCard } from "../components/VinylCard";
 import { useStore } from "../context/StoreContext";
 import { useDebounce } from "../hooks/useDebounce";
+import { fetchCatalogPage } from "../services/api";
+
+const PAGE_SIZE = 6;
 
 const CONDITION_FILTERS = [
   { value: "todos", label: "Todos" },
@@ -11,22 +14,54 @@ const CONDITION_FILTERS = [
   { value: "nuevo", label: "Nuevos" }
 ];
 
+const VALID_SORTS = new Set([
+  "destacados",
+  "precio-asc",
+  "precio-desc",
+  "anio-desc",
+  "anio-asc"
+]);
+
 function parseConditionParam(param) {
   return param === "vintage" || param === "nuevo" ? param : "todos";
 }
 
+function parseSortParam(param) {
+  return VALID_SORTS.has(param) ? param : "destacados";
+}
+
+function parsePageParam(param) {
+  const parsed = Number.parseInt(String(param || "1"), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
 export function CatalogPage() {
-  const { products, loadingProducts, productsError, refreshProducts } = useStore();
+  const { products, loadingProducts, productsError, dataSource, refreshProducts } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [condicion, setCondicion] = useState(() =>
     parseConditionParam(searchParams.get("condicion"))
   );
   const [query, setQuery] = useState(() => searchParams.get("q") || "");
-  const [genero, setGenero] = useState("todos");
-  const [sort, setSort] = useState("destacados");
+  const [genero, setGenero] = useState(() => searchParams.get("genero") || "todos");
+  const [sort, setSort] = useState(() => parseSortParam(searchParams.get("sort")));
+  const [inStock, setInStock] = useState(() => searchParams.get("stock") === "1");
+  const [page, setPage] = useState(() => parsePageParam(searchParams.get("page")));
 
-  const debouncedQuery = useDebounce(query, 120);
+  const [pageItems, setPageItems] = useState([]);
+  const [genres, setGenres] = useState([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+    hasNext: false,
+    hasPrev: false
+  });
+  const [loadingPage, setLoadingPage] = useState(true);
+  const [pageError, setPageError] = useState("");
+
+  const debouncedQuery = useDebounce(query, 180);
 
   useEffect(() => {
     document.title = "Catálogo — La Vitrola";
@@ -40,54 +75,86 @@ export function CatalogPage() {
     if (paramQ !== null) setQuery(paramQ);
   }, [searchParams]);
 
-  const genres = useMemo(
-    () => [...new Set(products.map((p) => p.genero))].sort((a, b) => a.localeCompare(b)),
-    [products]
-  );
+  // Refleja filtros y página activa en la URL para permitir compartir o recargar
+  useEffect(() => {
+    const nextParams = new URLSearchParams();
+    if (condicion !== "todos") nextParams.set("condicion", condicion);
+    if (debouncedQuery.trim()) nextParams.set("q", debouncedQuery.trim());
+    if (genero !== "todos") nextParams.set("genero", genero);
+    if (sort !== "destacados") nextParams.set("sort", sort);
+    if (inStock) nextParams.set("stock", "1");
+    if (page > 1) nextParams.set("page", String(page));
 
-  const filteredProducts = useMemo(() => {
-    const term = debouncedQuery.trim().toLowerCase();
-
-    const list = products.filter((p) => {
-      if (condicion !== "todos" && p.condicion !== condicion) return false;
-      if (genero !== "todos" && p.genero !== genero) return false;
-      if (term) {
-        const haystack = `${p.artista} ${p.nombre} ${p.sello} ${p.genero}`.toLowerCase();
-        if (!haystack.includes(term)) return false;
-      }
-      return true;
-    });
-
-    const sorted = [...list];
-    switch (sort) {
-      case "precio-asc":
-        sorted.sort((a, b) => a.precio - b.precio);
-        break;
-      case "precio-desc":
-        sorted.sort((a, b) => b.precio - a.precio);
-        break;
-      case "anio-desc":
-        sorted.sort((a, b) => b.anio - a.anio);
-        break;
-      case "anio-asc":
-        sorted.sort((a, b) => a.anio - b.anio);
-        break;
-      default:
-        sorted.sort((a, b) => Number(b.destacado) - Number(a.destacado));
+    if (nextParams.toString() !== searchParams.toString()) {
+      setSearchParams(nextParams, { replace: true });
     }
+  }, [condicion, debouncedQuery, genero, sort, inStock, page, searchParams, setSearchParams]);
 
-    return sorted;
-  }, [products, condicion, genero, debouncedQuery, sort]);
+  useEffect(() => {
+    if (loadingProducts) return;
+
+    let active = true;
+    setLoadingPage(true);
+    setPageError("");
+
+    fetchCatalogPage({
+      source: dataSource,
+      fallbackProducts: products,
+      page,
+      limit: PAGE_SIZE,
+      q: debouncedQuery,
+      condition: condicion,
+      genre: genero,
+      sort,
+      inStock
+    })
+      .then((result) => {
+        if (!active) return;
+        setPageItems(result.items);
+        setPagination(result.pagination);
+        setGenres(result.genres);
+        if (result.pagination.page !== page) {
+          setPage(result.pagination.page);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setPageItems([]);
+        setPageError(err?.message || "No se pudo cargar el catálogo.");
+      })
+      .finally(() => {
+        if (active) setLoadingPage(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadingProducts, dataSource, products, page, debouncedQuery, condicion, genero, sort, inStock]);
+
+  function handleFilterChange(setter, value) {
+    setter(value);
+    setPage(1);
+  }
 
   function handleResetFilters() {
     setCondicion("todos");
     setQuery("");
     setGenero("todos");
     setSort("destacados");
+    setInStock(false);
+    setPage(1);
     if (searchParams.toString()) {
       setSearchParams({});
     }
   }
+
+  function handlePageChange(nextPage) {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const effectiveError = pageError || productsError;
+  const isLoading = loadingProducts || loadingPage;
 
   return (
     <>
@@ -104,7 +171,7 @@ export function CatalogPage() {
               <h1 className="section-title">Catálogo de vinilos</h1>
             </div>
             <span className="results-counter tabular-nums">
-              Mostrando {filteredProducts.length} de {products.length} vinilos
+              Mostrando {pageItems.length} de {pagination.total} vinilos
             </span>
           </div>
         </div>
@@ -123,7 +190,7 @@ export function CatalogPage() {
                       type="button"
                       className={`filter-pill${isActive ? " active" : ""}`}
                       aria-pressed={isActive}
-                      onClick={() => setCondicion(opt.value)}
+                      onClick={() => handleFilterChange(setCondicion, opt.value)}
                     >
                       {opt.label}
                     </button>
@@ -131,35 +198,29 @@ export function CatalogPage() {
                 })}
               </div>
 
-              <button type="button" className="btn btn-ghost btn-sm" onClick={handleResetFilters}>
-                Limpiar filtros
-              </button>
-            </div>
-
-            <div className="filters-grid">
-              <div className="field-group">
-                <label className="field-label" htmlFor="filter-artist">
-                  Artista o álbum
+              <div className="filter-search">
+                <label className="sr-only" htmlFor="catalog-search">
+                  Buscar por artista o álbum
                 </label>
                 <input
+                  id="catalog-search"
                   type="search"
-                  id="filter-artist"
                   className="field-input"
+                  placeholder="Buscar por artista, álbum o género..."
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Ej. Miles Davis, Charly, Pink Floyd..."
+                  onChange={(e) => handleFilterChange(setQuery, e.target.value)}
                 />
               </div>
 
-              <div className="field-group">
-                <label className="field-label" htmlFor="filter-genre">
-                  Género musical
+              <div className="filter-select-wrap">
+                <label className="sr-only" htmlFor="catalog-genre">
+                  Filtrar por género
                 </label>
                 <select
-                  id="filter-genre"
+                  id="catalog-genre"
                   className="field-select"
                   value={genero}
-                  onChange={(e) => setGenero(e.target.value)}
+                  onChange={(e) => handleFilterChange(setGenero, e.target.value)}
                 >
                   <option value="todos">Todos los géneros</option>
                   {genres.map((item) => (
@@ -170,15 +231,15 @@ export function CatalogPage() {
                 </select>
               </div>
 
-              <div className="field-group">
-                <label className="field-label" htmlFor="filter-sort">
+              <div className="filter-select-wrap">
+                <label className="sr-only" htmlFor="catalog-sort">
                   Ordenar por
                 </label>
                 <select
-                  id="filter-sort"
+                  id="catalog-sort"
                   className="field-select"
                   value={sort}
-                  onChange={(e) => setSort(e.target.value)}
+                  onChange={(e) => handleFilterChange(setSort, e.target.value)}
                 >
                   <option value="destacados">Destacados</option>
                   <option value="precio-asc">Menor precio</option>
@@ -187,27 +248,36 @@ export function CatalogPage() {
                   <option value="anio-asc">Más antiguos</option>
                 </select>
               </div>
+
+              <label className="catalog-stock-toggle">
+                <input
+                  type="checkbox"
+                  checked={inStock}
+                  onChange={(e) => handleFilterChange(setInStock, e.target.checked)}
+                />
+                <span>Solo con stock</span>
+              </label>
             </div>
           </section>
 
           <div className="products-grid">
-            {loadingProducts && products.length === 0 ? (
+            {isLoading && pageItems.length === 0 ? (
               <EmptyState
                 spinning
                 title="Cargando vinilos..."
                 description="Consultando ediciones disponibles en stock."
               />
-            ) : productsError && products.length === 0 ? (
+            ) : effectiveError && pageItems.length === 0 ? (
               <EmptyState
                 title="No se pudo cargar el catálogo"
-                description={productsError}
+                description={effectiveError}
                 action={
                   <button type="button" className="btn btn-primary" onClick={refreshProducts}>
                     Reintentar
                   </button>
                 }
               />
-            ) : filteredProducts.length === 0 ? (
+            ) : pageItems.length === 0 ? (
               <EmptyState
                 title="No encontramos vinilos con esos filtros"
                 description="Probá con otro artista, género o limpiá los filtros para ver todo el catálogo de La Vitrola."
@@ -218,12 +288,35 @@ export function CatalogPage() {
                 }
               />
             ) : (
-              filteredProducts.map((product) => <VinylCard key={product.id} product={product} />)
+              pageItems.map((product) => <VinylCard key={product.id} product={product} />)
             )}
           </div>
+
+          {pagination.totalPages > 1 ? (
+            <nav className="catalog-pagination" aria-label="Paginación del catálogo">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={!pagination.hasPrev || isLoading}
+                onClick={() => handlePageChange(pagination.page - 1)}
+              >
+                ← Anterior
+              </button>
+              <span className="catalog-pagination-info mono tabular-nums">
+                Página {pagination.page} de {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={!pagination.hasNext || isLoading}
+                onClick={() => handlePageChange(pagination.page + 1)}
+              >
+                Siguiente →
+              </button>
+            </nav>
+          ) : null}
         </div>
       </section>
     </>
   );
 }
-

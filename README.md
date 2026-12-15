@@ -31,7 +31,8 @@ Aplicación web **full stack** de una disquería online especializada en discos 
 - **Catálogo con búsqueda y filtros:** filtrado por condición (*vintage* / *nuevo*), género musical, búsqueda con `debounce` y ordenamiento por destacados, precio o año.
 - **Detalle de vinilo en tiempo real:** consulta `GET /api/products/:id`, muestra ficha técnica, tracklist por lado y deshabilita la compra cuando no hay stock disponible.
 - **Carrito persistente con control de stock:** altas, modificación de cantidades sin superar el stock real, eliminación, vaciado, subtotales y total en vivo.
-- **Checkout guiado por pasos:** flujo `Envío → Pago → Confirmar → Comprobante` con validaciones de contacto, dirección y tarjeta, registro en `POST /api/orders` y actualización automática de stock.
+- **Checkout guiado por pasos:** flujo `Envío → Pago → Confirmar → Comprobante` con validaciones de contacto, dirección y tarjeta, cupones validados en servidor (`POST /api/coupons/validate`), registro en `POST /api/orders` y actualización automática de stock.
+- **Historial de compras y Swagger UI:** consulta de órdenes por código (`#VIT-XXXXXX`) o email en `/pedidos` (`GET /api/orders/:code`, `GET /api/orders?email=`) y documentación interactiva OpenAPI en `/api/docs`.
 - **Persistencia transaccional:** las órdenes, sus ítems y el descuento de stock se ejecutan dentro de una transacción SQLite para evitar registros inconsistentes.
 
 ---
@@ -122,13 +123,17 @@ npm run dev
 | Método | Ruta | Descripción | Acceso |
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | Verifica estado del servidor | Público |
-| `GET` | `/api/products` | Lista todos los vinilos | Público |
+| `GET` | `/api/docs` | Documentación interactiva Swagger UI (`/api/docs.json` OpenAPI 3.0.3) | Público |
+| `GET` | `/api/products` | Lista vinilos (paginado y filtrado SQL con `page`, `limit`, `q`, `condition`, `genre`, `sort`, `in_stock`) | Público |
 | `GET` | `/api/products/title?title=...` | Busca vinilos por título | Público |
 | `GET` | `/api/products/artist?artist=...` | Busca vinilos por artista | Público |
 | `GET` | `/api/products/genre?genre=...` | Filtra vinilos por género | Público |
 | `GET` | `/api/products/:id` | Obtiene el detalle de un vinilo | Público |
 | `POST` / `PUT` / `DELETE` | `/api/products` | Alta, edición y baja de catálogo | Admin (`x-admin-key`) |
-| `POST` | `/api/orders` | Valida stock, registra compra y descuenta stock | Público |
+| `POST` | `/api/coupons/validate` | Valida un cupón promocional en servidor | Público |
+| `POST` | `/api/orders` | Valida stock/cupón, registra compra y descuenta stock | Público |
+| `GET` | `/api/orders?email=...` | Lista el historial de compras de un cliente por email | Público |
+| `GET` | `/api/orders/:code` | Consulta una orden puntual por código (`VIT-XXXXXX`) | Público |
 
 <details>
 <summary><strong>Ver ejemplos de contrato JSON (<code>GET /api/products</code> y <code>POST /api/orders</code>)</strong></summary>

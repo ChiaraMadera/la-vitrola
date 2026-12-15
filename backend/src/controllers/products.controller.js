@@ -16,12 +16,109 @@ function mapProduct(row) {
   };
 }
 
-// Todos los productos
-export function getAllProducts(_req, res) {
+const SORT_CLAUSES = {
+  destacados: "featured DESC, id ASC",
+  "precio-asc": "price ASC, id ASC",
+  "precio-desc": "price DESC, id ASC",
+  "anio-desc": "year DESC, id ASC",
+  "anio-asc": "year ASC, id ASC",
+};
+
+const PAGINATION_QUERY_KEYS = [
+  "page",
+  "limit",
+  "q",
+  "condition",
+  "genre",
+  "sort",
+  "in_stock",
+];
+
+function parsePositiveInt(raw, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const parsed = Number.parseInt(String(raw ?? ""), 10);
+  if (!Number.isFinite(parsed) || parsed < min) return fallback;
+  return Math.min(parsed, max);
+}
+
+// Todos los productos (array plano si no hay query params; paginado + filtros SQL si los hay)
+export function getAllProducts(req, res) {
   try {
-    const rows = db.prepare("SELECT * FROM products").all();
-    const products = rows.map(mapProduct);
-    res.json(products);
+    const query = req.query ?? {};
+    const usePaginatedMode = PAGINATION_QUERY_KEYS.some(
+      (key) => query[key] !== undefined && String(query[key]).trim() !== ""
+    );
+
+    if (!usePaginatedMode) {
+      const rows = db.prepare("SELECT * FROM products").all();
+      return res.json(rows.map(mapProduct));
+    }
+
+    const conditions = [];
+    const params = [];
+
+    const conditionFilter = String(query.condition ?? "").trim().toLowerCase();
+    if (conditionFilter === "vintage" || conditionFilter === "nuevo") {
+      conditions.push("LOWER(condition) = ?");
+      params.push(conditionFilter);
+    }
+
+    const genreFilter = String(query.genre ?? "").trim();
+    if (genreFilter && genreFilter.toLowerCase() !== "todos") {
+      conditions.push("LOWER(genre_music) = LOWER(?)");
+      params.push(genreFilter);
+    }
+
+    const searchTerm = String(query.q ?? "").trim();
+    if (searchTerm) {
+      const likeTerm = `%${searchTerm}%`;
+      conditions.push(
+        "(title LIKE ? OR artist LIKE ? OR genre_music LIKE ? OR description LIKE ?)"
+      );
+      params.push(likeTerm, likeTerm, likeTerm, likeTerm);
+    }
+
+    const inStockRaw = String(query.in_stock ?? "").trim().toLowerCase();
+    if (inStockRaw === "true" || inStockRaw === "1") {
+      conditions.push("stock > 0");
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const sortKey = String(query.sort ?? "destacados").trim().toLowerCase();
+    const orderByClause = SORT_CLAUSES[sortKey] || SORT_CLAUSES.destacados;
+
+    const limit = parsePositiveInt(query.limit, 6, { min: 1, max: 50 });
+    const requestedPage = parsePositiveInt(query.page, 1, { min: 1 });
+
+    const { total } = db
+      .prepare(`SELECT COUNT(*) AS total FROM products ${whereClause}`)
+      .get(...params);
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const page = Math.min(requestedPage, totalPages);
+    const offset = (page - 1) * limit;
+
+    const rows = db
+      .prepare(`SELECT * FROM products ${whereClause} ORDER BY ${orderByClause} LIMIT ? OFFSET ?`)
+      .all(...params, limit, offset);
+
+    const genreRows = db
+      .prepare("SELECT DISTINCT genre_music FROM products ORDER BY genre_music COLLATE NOCASE ASC")
+      .all();
+
+    res.json({
+      data: rows.map(mapProduct),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+      filters: {
+        genres: genreRows.map((row) => row.genre_music),
+      },
+    });
   } catch (error) {
     res.status(500).json({ message: "Error al obtener los productos", error: error.message });
   }

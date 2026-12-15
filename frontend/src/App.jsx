@@ -6,6 +6,7 @@ import { CartPage } from "./pages/CartPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { HomePage } from "./pages/HomePage";
+import { OrdersPage } from "./pages/OrdersPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
               <Route path="/producto" element={<ProductDetailPage />} />
               <Route path="/carrito" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/pedidos" element={<OrdersPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
