@@ -9,7 +9,15 @@
 import { INITIAL_PRODUCTS } from "../data/initialProducts";
 import { formatDate } from "../utils/formatters";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+const API_BASE = trimTrailingSlashes(import.meta.env.VITE_API_URL || "/api");
 const DATA_MODE = (import.meta.env.VITE_DATA_MODE || "auto").toLowerCase();
 
 export const STORAGE_KEYS = {
@@ -42,15 +50,23 @@ function normalizeImagePath(url) {
   return `/${url.replace(/^im[aá]genes\//i, "imagenes/")}`;
 }
 
+function normalizeLookupText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
 function findEditorialReference(raw) {
-  const rawTitle = String(raw.title ?? raw.nombre ?? "").trim().toLowerCase();
-  const rawArtist = String(raw.artist ?? raw.artista ?? "").trim().toLowerCase();
+  const rawTitle = normalizeLookupText(raw.title ?? raw.nombre);
+  const rawArtist = normalizeLookupText(raw.artist ?? raw.artista);
 
   return (
     INITIAL_PRODUCTS.find(
       (ref) =>
-        ref.nombre.toLowerCase() === rawTitle &&
-        (!rawArtist || ref.artista.toLowerCase() === rawArtist)
+        normalizeLookupText(ref.nombre) === rawTitle &&
+        (!rawArtist || normalizeLookupText(ref.artista) === rawArtist)
     ) || null
   );
 }
@@ -64,11 +80,14 @@ export function normalizeProduct(raw, index = 0) {
   const condicionRaw = String(raw.condition ?? raw.condicion ?? "nuevo").toLowerCase();
   const condicion = condicionRaw === "vintage" ? "vintage" : "nuevo";
   const imageFromRaw = normalizeImagePath(raw.image_url ?? raw.imagen_url ?? "");
+  const nombre = raw.title ?? raw.nombre ?? "Vinilo sin título";
+  const artista = raw.artist ?? raw.artista ?? "Artista desconocido";
+  const searchQuery = encodeURIComponent(`${artista} ${nombre}`.trim());
 
   return {
     id: Number(raw.id),
-    nombre: raw.title ?? raw.nombre ?? "Vinilo sin título",
-    artista: raw.artist ?? raw.artista ?? "Artista desconocido",
+    nombre,
+    artista,
     descripcion:
       raw.description ??
       raw.descripcion ??
@@ -85,6 +104,17 @@ export function normalizeProduct(raw, index = 0) {
     enArco: Boolean(raw.enArco ?? ref?.enArco ?? false),
     edicionClase: raw.edicionClase ?? ref?.edicionClase ?? "edition-classic",
     imagen_url: imageFromRaw || ref?.imagen_url || "/imagenes/Logo.png",
+    audio_preview_url: raw.audio_preview_url ?? raw.audioPreviewUrl ?? ref?.audio_preview_url ?? "",
+    spotify_url:
+      raw.spotify_url ??
+      raw.spotifyUrl ??
+      ref?.spotify_url ??
+      `https://open.spotify.com/search/${searchQuery}`,
+    youtube_url:
+      raw.youtube_url ??
+      raw.youtubeUrl ??
+      ref?.youtube_url ??
+      `https://www.youtube.com/results?search_query=${searchQuery}+full+album`,
     canciones: Array.isArray(raw.canciones)
       ? raw.canciones
       : Array.isArray(ref?.canciones)
@@ -167,6 +197,123 @@ export async function fetchProducts() {
   }
 }
 
+function filterAndPaginateLocally(products, { page, limit, q, condition, genre, sort, inStock }) {
+  const term = String(q || "").trim().toLowerCase();
+  const list = products.filter((p) => {
+    if (condition && condition !== "todos" && p.condicion !== condition) return false;
+    if (genre && genre !== "todos" && p.genero.toLowerCase() !== genre.toLowerCase()) return false;
+    if (inStock && p.stock <= 0) return false;
+    if (term) {
+      const haystack = `${p.artista} ${p.nombre} ${p.sello} ${p.genero}`.toLowerCase();
+      if (!haystack.includes(term)) return false;
+    }
+    return true;
+  });
+
+  const sorted = [...list];
+  switch (sort) {
+    case "precio-asc":
+      sorted.sort((a, b) => a.precio - b.precio);
+      break;
+    case "precio-desc":
+      sorted.sort((a, b) => b.precio - a.precio);
+      break;
+    case "anio-desc":
+      sorted.sort((a, b) => b.anio - a.anio);
+      break;
+    case "anio-asc":
+      sorted.sort((a, b) => a.anio - b.anio);
+      break;
+    default:
+      sorted.sort((a, b) => Number(b.destacado) - Number(a.destacado));
+  }
+
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const offset = (safePage - 1) * limit;
+  const genres = [...new Set(products.map((p) => p.genero))].sort((a, b) => a.localeCompare(b));
+
+  return {
+    items: sorted.slice(offset, offset + limit),
+    pagination: {
+      page: safePage,
+      limit,
+      total,
+      totalPages,
+      hasNext: safePage < totalPages,
+      hasPrev: safePage > 1
+    },
+    genres
+  };
+}
+
+/**
+ * Obtiene una página filtrada y ordenada del catálogo desde `GET /api/products?...`
+ * (o aplica la misma paginación en memoria si `source === "local"`).
+ */
+export async function fetchCatalogPage({
+  source,
+  fallbackProducts = [],
+  page = 1,
+  limit = 6,
+  q = "",
+  condition = "todos",
+  genre = "todos",
+  sort = "destacados",
+  inStock = false
+}) {
+  if (source !== "api") {
+    return filterAndPaginateLocally(fallbackProducts, {
+      page,
+      limit,
+      q,
+      condition,
+      genre,
+      sort,
+      inStock
+    });
+  }
+
+  const params = new URLSearchParams();
+  params.set("page", String(page));
+  params.set("limit", String(limit));
+  params.set("sort", sort || "destacados");
+  if (condition && condition !== "todos") params.set("condition", condition);
+  if (genre && genre !== "todos") params.set("genre", genre);
+  if (q && q.trim()) params.set("q", q.trim());
+  if (inStock) params.set("in_stock", "true");
+
+  const response = await fetchWithTimeout(`${API_BASE}/products?${params.toString()}`, {
+    headers: { Accept: "application/json" }
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const payload = await response.json();
+  const rawItems = Array.isArray(payload?.data)
+    ? payload.data
+    : Array.isArray(payload)
+      ? payload
+      : [];
+  const items = rawItems.map((item, idx) => normalizeProduct(item, idx));
+  const pagination = payload?.pagination || {
+    page: 1,
+    limit,
+    total: items.length,
+    totalPages: 1,
+    hasNext: false,
+    hasPrev: false
+  };
+  const genres = Array.isArray(payload?.filters?.genres)
+    ? payload.filters.genres
+    : [...new Set(items.map((p) => p.genero))].sort((a, b) => a.localeCompare(b));
+
+  return { items, pagination, genres };
+}
+
 /**
  * Obtiene el detalle actualizado de un vinilo desde `GET /api/products/:id`.
  */
@@ -210,6 +357,145 @@ export async function fetchProductById(id) {
   }
 }
 
+const LOCAL_COUPONS = [
+  { code: "VINILO10", discount_type: "percent", discount_value: 10, min_subtotal: 0 },
+  { code: "VITROLA15", discount_type: "percent", discount_value: 15, min_subtotal: 100000 },
+  { code: "BIENVENIDA", discount_type: "fixed", discount_value: 8000, min_subtotal: 50000 }
+];
+
+/**
+ * Valida un cupón de descuento contra `POST /api/coupons/validate` (o reglas locales si source=local).
+ */
+export async function validateCoupon({ source, code, subtotal }) {
+  const cleanCode = typeof code === "string" ? code.trim().toUpperCase() : "";
+  if (!cleanCode) {
+    throw new Error("Ingresá un código de cupón.");
+  }
+
+  if (source === "api") {
+    const response = await fetchWithTimeout(
+      `${API_BASE}/coupons/validate`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({ code: cleanCode, subtotal })
+      },
+      5000
+    );
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.valid) {
+      throw new Error(data?.message || data?.error || "El cupón no es válido.");
+    }
+
+    return {
+      code: data.code,
+      discountType: data.discount_type,
+      discountValue: Number(data.discount_value),
+      discountAmount: Number(data.discount_amount),
+      minSubtotal: Number(data.min_subtotal || 0)
+    };
+  }
+
+  const found = LOCAL_COUPONS.find((item) => item.code === cleanCode);
+  if (!found) {
+    throw new Error(`El cupón "${cleanCode}" no existe.`);
+  }
+  if (subtotal < found.min_subtotal) {
+    throw new Error(
+      `El cupón "${found.code}" requiere un mínimo de compra de $${found.min_subtotal.toLocaleString("es-AR")}.`
+    );
+  }
+  const discountAmount =
+    found.discount_type === "percent"
+      ? Math.round(subtotal * (found.discount_value / 100))
+      : Math.min(subtotal, found.discount_value);
+
+  return {
+    code: found.code,
+    discountType: found.discount_type,
+    discountValue: found.discount_value,
+    discountAmount,
+    minSubtotal: found.min_subtotal
+  };
+}
+
+function normalizeOrderDetail(raw) {
+  return {
+    id: raw.id ?? null,
+    codigo: raw.code ?? raw.codigo ?? "",
+    fecha: formatDate(raw.created_at || raw.fecha || new Date()),
+    cliente: raw.customer ?? raw.cliente ?? "",
+    email: raw.email ?? "",
+    envio: raw.shipping_method ?? raw.envio ?? "",
+    direccion: raw.address ?? raw.direccion ?? "",
+    pago: raw.payment_method ?? raw.pago ?? "",
+    cupon: raw.coupon_code ?? raw.cupon ?? null,
+    subtotal: Number(raw.subtotal ?? 0),
+    descuento: Number(raw.discount ?? raw.descuento ?? 0),
+    costo_envio: Number(raw.shipping_cost ?? raw.costo_envio ?? 0),
+    total: Number(raw.total ?? 0),
+    items: Array.isArray(raw.items)
+      ? raw.items.map((item) => ({
+          producto_id: item.product_id ?? item.producto_id,
+          nombre: item.title ?? item.nombre ?? "Vinilo",
+          artista: item.artist ?? item.artista ?? "",
+          cantidad: Number(item.quantity ?? item.cantidad ?? 1),
+          precio_unitario: Number(item.unit_price ?? item.precio_unitario ?? 0),
+          subtotal: Number(item.subtotal ?? 0)
+        }))
+      : []
+  };
+}
+
+/**
+ * Consulta una orden por código (`GET /api/orders/:code`) o historial por email (`GET /api/orders?email=`).
+ */
+export async function lookupOrders({ source, query }) {
+  const clean = String(query || "").trim();
+  if (!clean) {
+    throw new Error("Ingresá un código de orden (ej. VIT-482910) o tu email.");
+  }
+
+  const isEmail = clean.includes("@");
+
+  if (source === "api") {
+    const url = isEmail
+      ? `${API_BASE}/orders?email=${encodeURIComponent(clean)}`
+      : `${API_BASE}/orders/${encodeURIComponent(clean.replace(/^#/, "").toUpperCase())}`;
+
+    const response = await fetchWithTimeout(url, {
+      headers: { Accept: "application/json" }
+    });
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 404) {
+      return [];
+    }
+    if (!response.ok) {
+      throw new Error(data?.message || data?.error || "No se pudo consultar el pedido.");
+    }
+
+    const list = Array.isArray(data) ? data : [data];
+    return list.map(normalizeOrderDetail);
+  }
+
+  const saved = readStorage(STORAGE_KEYS.ORDERS, []);
+  const orders = Array.isArray(saved) ? saved : [];
+  if (isEmail) {
+    return orders
+      .filter((order) => String(order.email || "").toLowerCase() === clean.toLowerCase())
+      .map(normalizeOrderDetail);
+  }
+  const targetCode = clean.replace(/^#/, "").toUpperCase();
+  return orders
+    .filter((order) => String(order.codigo || "").toUpperCase() === targetCode)
+    .map(normalizeOrderDetail);
+}
+
 /**
  * Registra una compra en `POST /api/orders` (cuando el backend está activo)
  * o descuenta stock y guarda la orden localmente en `localStorage`.
@@ -247,12 +533,17 @@ export async function createOrder({ source, apiPayload, receiptDraft, currentPro
     const serverTotal = Number.isFinite(Number(data?.total))
       ? Number(data.total)
       : receiptDraft.total;
+    const serverDiscount = Number.isFinite(Number(data?.discount))
+      ? Number(data.discount)
+      : receiptDraft.descuento;
 
     return {
       order: {
         ...receiptDraft,
         order_id: backendOrderId,
         codigo,
+        cupon: data?.coupon_code ?? receiptDraft.cupon ?? null,
+        descuento: serverDiscount,
         total: serverTotal,
         fecha: formatDate(data?.created_at || new Date())
       },
