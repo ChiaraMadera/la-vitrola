@@ -80,6 +80,12 @@ Modo normal:
 npm start
 ```
 
+Ejecutar tests de integración (usa una base SQLite temporal aislada):
+
+```bash
+npm test
+```
+
 El servidor escucha en `http://localhost:3001` por defecto. Puedes cambiar el puerto con `PORT`.
 
 ## API
