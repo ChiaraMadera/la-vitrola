@@ -249,12 +249,86 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"customer\": \"Sofía Martínez\",\n  \"email\": \"sofia@example.com\",\n  \"shipping_method\": \"Envío a domicilio\",\n  \"address\": \"Av. Corrientes 1234, CABA (CP 1043)\",\n  \"payment_method\": \"Transferencia\",\n  \"discount\": 4500,\n  \"shipping_cost\": 8500,\n  \"items\": [\n    { \"productId\": {{productId}}, \"quantity\": 1 }\n  ]\n}"
+              "raw": "{\n  \"customer\": \"Sofía Martínez\",\n  \"email\": \"sofia@example.com\",\n  \"shipping_method\": \"Envío a domicilio\",\n  \"address\": \"Av. Corrientes 1240, CABA (CP 1043)\",\n  \"payment_method\": \"Transferencia\",\n  \"coupon_code\": \"VINILO10\",\n  \"shipping_cost\": 8500,\n  \"items\": [\n    { \"productId\": {{productId}}, \"quantity\": 1 }\n  ]\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/orders",
               "host": ["{{baseUrl}}"],
               "path": ["api", "orders"]
+            }
+          }
+        },
+        {
+          "name": "Validar cupón promocional (POST /api/coupons/validate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"VINILO10\",\n  \"subtotal\": 90000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "coupons", "validate"]
+            }
+          }
+        },
+        {
+          "name": "Consultar orden por código (GET /api/orders/:code)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderCode}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "{{orderCode}}"]
+            }
+          }
+        },
+        {
+          "name": "Historial de compras por email (GET /api/orders?email=)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/orders?email=sofia@example.com",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders"],
+              "query": [
+                { "key": "email", "value": "sofia@example.com" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Catálogo paginado y filtrado SQL (GET /api/products?page=1&limit=6)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/products?page=1&limit=6&sort=precio-asc&in_stock=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "6" },
+                { "key": "sort", "value": "precio-asc" },
+                { "key": "in_stock", "value": "true" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "OpenAPI 3.0.3 Spec (GET /api/docs.json)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/docs.json",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "docs.json"]
             }
           }
         }
