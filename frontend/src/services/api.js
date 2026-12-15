@@ -90,7 +90,7 @@ export function normalizeProduct(raw, index = 0) {
     precio: Number(raw.price ?? raw.precio ?? 0),
     stock: Number(raw.stock ?? 0),
     destacado: Boolean(raw.featured ?? raw.destacado ?? false),
-    enArco: Boolean(raw.enArco ?? ref?.enArco ?? index < 5),
+    enArco: Boolean(raw.enArco ?? ref?.enArco ?? false),
     edicionClase: raw.edicionClase ?? ref?.edicionClase ?? "edition-classic",
     imagen_url: imageFromRaw || ref?.imagen_url || "/imagenes/Logo.png",
     canciones: Array.isArray(raw.canciones)
