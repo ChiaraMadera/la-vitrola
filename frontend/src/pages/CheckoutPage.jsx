@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { useStore } from "../context/StoreContext";
+import "../styles/receipt-print.css";
+import { validateCoupon } from "../services/api";
 import {
   calculateCheckoutTotals,
   formatPrice,
@@ -21,13 +23,17 @@ const STEP_LABELS = [
 ];
 
 export function CheckoutPage() {
-  const { enrichedCart, completeOrder } = useStore();
+  const { enrichedCart, completeOrder, dataSource } = useStore();
   const { items, totalAmount: subtotal } = enrichedCart;
 
   const [step, setStep] = useState("shipping");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState("");
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const [form, setForm] = useState({
     buyerName: "",
@@ -54,10 +60,41 @@ export function CheckoutPage() {
         subtotal,
         shippingMethod: form.shippingMethod,
         paymentMethod: form.paymentMethod,
-        installments: form.installments
+        installments: form.installments,
+        couponDiscount: appliedCoupon?.discountAmount || 0
       }),
-    [subtotal, form.shippingMethod, form.paymentMethod, form.installments]
+    [subtotal, form.shippingMethod, form.paymentMethod, form.installments, appliedCoupon]
   );
+
+  async function handleApplyCoupon(event) {
+    event.preventDefault();
+    if (validatingCoupon) return;
+
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError("Ingresá un código de cupón.");
+      return;
+    }
+
+    setValidatingCoupon(true);
+    setCouponError("");
+    try {
+      const validated = await validateCoupon({ source: dataSource, code, subtotal });
+      setAppliedCoupon(validated);
+      setCouponInput(validated.code);
+    } catch (err) {
+      setAppliedCoupon(null);
+      setCouponError(err?.message || "No se pudo validar el cupón.");
+    } finally {
+      setValidatingCoupon(false);
+    }
+  }
+
+  function handleRemoveCoupon() {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError("");
+  }
 
   function updateField(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -80,7 +117,7 @@ export function CheckoutPage() {
           : "1 pago sin interés";
       return `Tarjeta terminada en ${last4} · ${cuotasText}`;
     }
-    return "Transferencia bancaria (10% OFF · Plazo 10 min para enviar comprobante)";
+    return "Transferencia bancaria (10% OFF)";
   }
 
   function formatCardNumber(rawValue) {
@@ -109,6 +146,19 @@ export function CheckoutPage() {
     return year > currentYear || (year === currentYear && month >= currentMonth);
   }
 
+  function isValidEmail(email) {
+    if (!email || email.includes(" ") || email.includes("\t") || email.includes("\n")) {
+      return false;
+    }
+    const atIndex = email.indexOf("@");
+    if (atIndex <= 0 || atIndex !== email.lastIndexOf("@")) return false;
+    const domain = email.slice(atIndex + 1);
+    const dotIndex = domain.lastIndexOf(".");
+    if (dotIndex <= 0 || dotIndex === domain.length - 1) return false;
+    const tld = domain.slice(dotIndex + 1);
+    return tld.length >= 2 && !domain.includes("..");
+  }
+
   function handleShippingSubmit(event) {
     event.preventDefault();
 
@@ -119,7 +169,7 @@ export function CheckoutPage() {
       setError("Ingresá tu nombre y apellido para continuar.");
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    if (!isValidEmail(email)) {
       setError("Ingresá un email válido para enviarte el comprobante.");
       return;
     }
@@ -187,7 +237,7 @@ export function CheckoutPage() {
       shipping_method: totals.shipping.label,
       address: formattedAddress,
       payment_method: totals.payment.label,
-      discount: totals.discount,
+      coupon_code: appliedCoupon?.code || null,
       shipping_cost: totals.shippingCost,
       items: items.map(({ product, cantidad }) => ({
         productId: product.id,
@@ -202,6 +252,7 @@ export function CheckoutPage() {
       direccion: formattedAddress,
       pago: getPaymentSummaryText(),
       metodo_pago_id: totals.payment.id,
+      cupon: appliedCoupon?.code || null,
       subtotal: totals.subtotal,
       descuento: totals.discount,
       costo_envio: totals.shippingCost,
@@ -272,15 +323,19 @@ export function CheckoutPage() {
           </div>
 
           {step === "receipt" && confirmedOrder ? (
-            <div className="receipt-card">
+            <div className="receipt-card" id="comprobante-compra">
+              <div className="receipt-print-brand" aria-hidden="true">
+                <img src="/imagenes/Logo.png" alt="La Vitrola" className="receipt-print-logo" />
+                <span>Comprobante de compra · Tienda virtual de vinilos</span>
+              </div>
+
               <div className="receipt-header">
                 <div className="receipt-check" aria-hidden="true">
                   ✓
                 </div>
                 <h2>¡Compra confirmada en La Vitrola!</h2>
                 <p className="receipt-subtitle">
-                  Gracias, <strong>{confirmedOrder.cliente}</strong>. Registramos tu pedido y
-                  actualizamos el stock de los vinilos.
+                  Gracias, <strong>{confirmedOrder.cliente}</strong>. Registramos tu pedido.
                 </p>
                 <div className="receipt-meta">
                   <span>
@@ -331,7 +386,10 @@ export function CheckoutPage() {
 
               {confirmedOrder.descuento > 0 ? (
                 <div className="checkout-line">
-                  <span>Descuento Transferencia (10%)</span>
+                  <span>
+                    Descuento aplicado
+                    {confirmedOrder.cupon ? ` (Cupón ${confirmedOrder.cupon})` : ""}
+                  </span>
                   <strong className="tabular-nums">−{formatPrice(confirmedOrder.descuento)}</strong>
                 </div>
               ) : null}
@@ -350,7 +408,40 @@ export function CheckoutPage() {
                 <span className="tabular-nums">{formatPrice(confirmedOrder.total)}</span>
               </div>
 
+              <div className="receipt-print-footer" aria-hidden="true">
+                Gracias por elegir La Vitrola · Conservá este comprobante como constancia de tu
+                pedido.
+              </div>
+
               <div className="receipt-actions">
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  onClick={() => window.print()}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                  </svg>
+                  Imprimir / Descargar PDF
+                </button>
+                <Link
+                  to={`/pedidos?code=${encodeURIComponent(confirmedOrder.codigo)}`}
+                  className="btn btn-outline"
+                >
+                  Ver en Mis pedidos
+                </Link>
                 <Link to="/catalogo" className="btn btn-primary">
                   Volver al catálogo
                 </Link>
@@ -812,10 +903,60 @@ export function CheckoutPage() {
                   <strong className="tabular-nums">{formatPrice(totals.subtotal)}</strong>
                 </div>
 
-                {totals.discount > 0 ? (
+                <div className="summary-coupon-box">
+                  {appliedCoupon ? (
+                    <div className="summary-coupon-applied">
+                      <span>
+                        Cupón <strong className="mono">{appliedCoupon.code}</strong> aplicado
+                      </span>
+                      <button
+                        type="button"
+                        className="summary-coupon-remove"
+                        onClick={handleRemoveCoupon}
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  ) : (
+                    <form className="summary-coupon-form" onSubmit={handleApplyCoupon} noValidate>
+                      <input
+                        type="text"
+                        className="summary-coupon-input"
+                        aria-label="Código de cupón"
+                        placeholder="Cupón (ej. VINILO10)"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value);
+                          if (couponError) setCouponError("");
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        className="btn btn-accent btn-sm"
+                        disabled={validatingCoupon}
+                      >
+                        {validatingCoupon ? "..." : "Aplicar"}
+                      </button>
+                    </form>
+                  )}
+                  {couponError ? (
+                    <p className="summary-coupon-error" role="alert">
+                      {couponError}
+                    </p>
+                  ) : null}
+                </div>
+
+                {totals.paymentDiscount > 0 ? (
                   <div className="summary-row summary-discount">
                     <span>Descuento Transferencia (10%)</span>
-                    <strong className="tabular-nums">−{formatPrice(totals.discount)}</strong>
+                    <strong className="tabular-nums">−{formatPrice(totals.paymentDiscount)}</strong>
+                  </div>
+                ) : null}
+
+                {totals.couponDiscount > 0 && appliedCoupon ? (
+                  <div className="summary-row summary-discount">
+                    <span>Cupón {appliedCoupon.code}</span>
+                    <strong className="tabular-nums">−{formatPrice(totals.couponDiscount)}</strong>
                   </div>
                 ) : null}
 

@@ -1,7 +1,17 @@
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { getAllProducts, getProductById, searchProductsByTitle, getProductsByArtist, getProductsByGenre, createProduct, updateProduct, deleteProduct} from "../controllers/products.controller.js";
 import { verifyAdmin } from "../controllers/auth.admin.js";
 const router = Router();
+
+router.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+  })
+);
 
 router.get("/", getAllProducts);
 router.get("/title", searchProductsByTitle);

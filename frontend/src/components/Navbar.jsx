@@ -134,6 +134,13 @@ export function Navbar() {
               >
                 La Tienda
               </Link>
+              <Link
+                to="/pedidos"
+                className={`nav-link${location.pathname === "/pedidos" ? " active" : ""}`}
+                aria-current={location.pathname === "/pedidos" ? "page" : undefined}
+              >
+                Mis pedidos
+              </Link>
             </nav>
 
             <div className="mobile-search-wrap">

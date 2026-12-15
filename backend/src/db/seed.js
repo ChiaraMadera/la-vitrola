@@ -227,6 +227,36 @@ const sampleVinyls = [
   },
 ];
 
+const sampleCoupons = [
+  {
+    code: "VINILO10",
+    discount_type: "percent",
+    discount_value: 10,
+    min_subtotal: 0,
+    max_uses: null,
+    expires_at: null,
+    active: 1,
+  },
+  {
+    code: "VITROLA15",
+    discount_type: "percent",
+    discount_value: 15,
+    min_subtotal: 100000,
+    max_uses: 50,
+    expires_at: null,
+    active: 1,
+  },
+  {
+    code: "BIENVENIDA",
+    discount_type: "fixed",
+    discount_value: 8000,
+    min_subtotal: 50000,
+    max_uses: 100,
+    expires_at: null,
+    active: 1,
+  },
+];
+
 initDatabase();
 
 const findExisting = db.prepare(
@@ -242,9 +272,19 @@ const insert = db.prepare(`
   VALUES (@title, @artist, @description, @condition, @genre_music, @year, @featured, @price, @stock, @image_url)
 `);
 
-const seed = db.transaction((items) => {
+const findExistingCoupon = db.prepare(
+  "SELECT id FROM coupons WHERE UPPER(code) = UPPER(?) LIMIT 1"
+);
+
+const insertCoupon = db.prepare(`
+  INSERT INTO coupons (code, discount_type, discount_value, min_subtotal, max_uses, expires_at, active)
+  VALUES (@code, @discount_type, @discount_value, @min_subtotal, @max_uses, @expires_at, @active)
+`);
+
+const seed = db.transaction((items, coupons) => {
   let inserted = 0;
   let updated = 0;
+  let insertedCoupons = 0;
   for (const item of items) {
     const existing = findExisting.get(item.title, item.artist);
     if (!existing) {
@@ -262,10 +302,18 @@ const seed = db.transaction((items) => {
       updated += 1;
     }
   }
-  return { inserted, updated };
+
+  for (const coupon of coupons) {
+    if (!findExistingCoupon.get(coupon.code)) {
+      insertCoupon.run(coupon);
+      insertedCoupons += 1;
+    }
+  }
+
+  return { inserted, updated, insertedCoupons };
 });
 
-const { inserted, updated } = seed(sampleVinyls);
+const { inserted, updated, insertedCoupons } = seed(sampleVinyls, sampleCoupons);
 console.log(
-  `Seed complete: ${inserted} new vinyls inserted, ${updated} vinyls updated (${sampleVinyls.length} total in seed).`
+  `Seed complete: ${inserted} new vinyls inserted, ${updated} vinyls updated, ${insertedCoupons} new coupons inserted.`
 );

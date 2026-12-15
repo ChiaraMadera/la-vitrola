@@ -75,13 +75,21 @@ export function getPaymentOption(id) {
   return PAYMENT_OPTIONS.find((opt) => opt.id === id) || PAYMENT_OPTIONS[0];
 }
 
-export function calculateCheckoutTotals({ subtotal, shippingMethod, paymentMethod, installments = "1" }) {
+export function calculateCheckoutTotals({
+  subtotal,
+  shippingMethod,
+  paymentMethod,
+  installments = "1",
+  couponDiscount = 0
+}) {
   const shipping = getShippingOption(shippingMethod);
   const payment = getPaymentOption(paymentMethod);
 
   const shippingCost =
     shipping.freeAboveThreshold && subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : shipping.cost;
-  const discount = Math.round(subtotal * payment.discountRate);
+  const paymentDiscount = Math.round(subtotal * payment.discountRate);
+  const safeCouponDiscount = Math.max(0, Math.round(Number(couponDiscount) || 0));
+  const discount = Math.min(subtotal, paymentDiscount + safeCouponDiscount);
   const total = Math.max(0, subtotal - discount + shippingCost);
   const cuotas = payment.id === "tarjeta" ? Number(installments) || 1 : 1;
 
@@ -90,6 +98,8 @@ export function calculateCheckoutTotals({ subtotal, shippingMethod, paymentMetho
     shipping,
     shippingCost,
     payment,
+    paymentDiscount,
+    couponDiscount: safeCouponDiscount,
     discount,
     total,
     cuotas,
