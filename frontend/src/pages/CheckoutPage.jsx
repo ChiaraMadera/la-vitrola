@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { useStore } from "../context/StoreContext";
+import "../styles/receipt-print.css";
 import {
   calculateCheckoutTotals,
   formatPrice,
@@ -80,7 +81,7 @@ export function CheckoutPage() {
           : "1 pago sin interés";
       return `Tarjeta terminada en ${last4} · ${cuotasText}`;
     }
-    return "Transferencia bancaria (10% OFF · Plazo 10 min para enviar comprobante)";
+    return "Transferencia bancaria (10% OFF)";
   }
 
   function formatCardNumber(rawValue) {
@@ -285,15 +286,19 @@ export function CheckoutPage() {
           </div>
 
           {step === "receipt" && confirmedOrder ? (
-            <div className="receipt-card">
+            <div className="receipt-card" id="comprobante-compra">
+              <div className="receipt-print-brand" aria-hidden="true">
+                <img src="/imagenes/Logo.png" alt="La Vitrola" className="receipt-print-logo" />
+                <span>Comprobante de compra · Tienda virtual de vinilos</span>
+              </div>
+
               <div className="receipt-header">
                 <div className="receipt-check" aria-hidden="true">
                   ✓
                 </div>
                 <h2>¡Compra confirmada en La Vitrola!</h2>
                 <p className="receipt-subtitle">
-                  Gracias, <strong>{confirmedOrder.cliente}</strong>. Registramos tu pedido y
-                  actualizamos el stock de los vinilos.
+                  Gracias, <strong>{confirmedOrder.cliente}</strong>. Registramos tu pedido.
                 </p>
                 <div className="receipt-meta">
                   <span>
@@ -363,7 +368,34 @@ export function CheckoutPage() {
                 <span className="tabular-nums">{formatPrice(confirmedOrder.total)}</span>
               </div>
 
+              <div className="receipt-print-footer" aria-hidden="true">
+                Gracias por elegir La Vitrola · Conservá este comprobante como constancia de tu
+                pedido.
+              </div>
+
               <div className="receipt-actions">
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  onClick={() => window.print()}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                  </svg>
+                  Imprimir / Descargar PDF
+                </button>
                 <Link to="/catalogo" className="btn btn-primary">
                   Volver al catálogo
                 </Link>
