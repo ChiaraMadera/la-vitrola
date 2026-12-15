@@ -36,6 +36,9 @@ export function Footer() {
               <li>
                 <Link to="/checkout">Resumen y confirmación</Link>
               </li>
+              <li>
+                <Link to="/pedidos">Mis pedidos</Link>
+              </li>
             </ul>
           </div>
         </div>

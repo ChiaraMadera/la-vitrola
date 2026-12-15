@@ -44,6 +44,46 @@ export const openApiSpec = {
           image_url: { type: "string", example: "/imagenes/PRODUCTOS/ARIRANG_BTS.jpg" },
         },
       },
+      ProductInput: {
+        type: "object",
+        required: ["title", "artist", "description", "condition", "genre_music", "year", "price", "stock"],
+        properties: {
+          title: { type: "string", example: "Abbey Road" },
+          artist: { type: "string", example: "The Beatles" },
+          description: { type: "string", example: "Remastered 180g vinyl edition." },
+          condition: { type: "string", enum: ["vintage", "nuevo"], example: "nuevo" },
+          genre_music: { type: "string", example: "Rock" },
+          year: { type: "integer", example: 1969 },
+          featured: { type: "boolean", example: true },
+          price: { type: "number", minimum: 0, example: 45000 },
+          stock: { type: "integer", minimum: 0, example: 5 },
+          image_url: { type: "string", example: "/imagenes/PRODUCTOS/ABBEY_ROAD_The_Beatles.jpg" },
+        },
+      },
+      CouponValidateResponse: {
+        type: "object",
+        properties: {
+          valid: { type: "boolean", example: true },
+          code: { type: "string", example: "VINILO10" },
+          discount_type: { type: "string", enum: ["percent", "fixed"], example: "percent" },
+          discount_value: { type: "number", example: 10 },
+          discount_amount: { type: "number", example: 9000 },
+          min_subtotal: { type: "number", example: 0 },
+        },
+      },
+      CreateOrderResponse: {
+        type: "object",
+        properties: {
+          message: { type: "string", example: "Compra registrada exitosamente" },
+          order_id: { type: "integer", example: 10 },
+          code: { type: "string", example: "VIT-482910" },
+          subtotal: { type: "number", example: 90000 },
+          discount: { type: "number", example: 9000 },
+          coupon_code: { type: "string", nullable: true, example: "VINILO10" },
+          shipping_cost: { type: "number", example: 8500 },
+          total: { type: "number", example: 89500 },
+        },
+      },
       PaginatedProductsResponse: {
         type: "object",
         properties: {
@@ -166,7 +206,7 @@ export const openApiSpec = {
         parameters: [
           { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
           { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 50 } },
-          { name: "q", in: "query", schema: { type: "string" }, description: "Búsqueda por título, artista o género" },
+          { name: "q", in: "query", schema: { type: "string" }, description: "Búsqueda por título, artista, género o descripción" },
           { name: "condition", in: "query", schema: { type: "string", enum: ["vintage", "nuevo"] } },
           { name: "genre", in: "query", schema: { type: "string" } },
           { name: "in_stock", in: "query", schema: { type: "boolean" } },
@@ -203,14 +243,59 @@ export const openApiSpec = {
           required: true,
           content: {
             "application/json": {
-              schema: { $ref: "#/components/schemas/Product" },
+              schema: { $ref: "#/components/schemas/ProductInput" },
             },
           },
         },
         responses: {
-          201: { description: "Producto creado" },
+          201: {
+            description: "Producto creado",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Product" } } },
+          },
           400: { description: "Datos inválidos", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           403: { description: "Clave de administrador inválida o ausente" },
+        },
+      },
+    },
+    "/api/products/title": {
+      get: {
+        tags: ["Products"],
+        summary: "Busca vinilos por título",
+        parameters: [{ name: "title", in: "query", required: true, schema: { type: "string" }, example: "Abbey" }],
+        responses: {
+          200: {
+            description: "Coincidencias por título",
+            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Product" } } } },
+          },
+          400: { description: "Parámetro title faltante" },
+        },
+      },
+    },
+    "/api/products/artist": {
+      get: {
+        tags: ["Products"],
+        summary: "Busca vinilos por artista",
+        parameters: [{ name: "artist", in: "query", required: true, schema: { type: "string" }, example: "Beatles" }],
+        responses: {
+          200: {
+            description: "Coincidencias por artista",
+            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Product" } } } },
+          },
+          400: { description: "Parámetro artist faltante" },
+        },
+      },
+    },
+    "/api/products/genre": {
+      get: {
+        tags: ["Products"],
+        summary: "Filtra vinilos por género musical",
+        parameters: [{ name: "genre", in: "query", required: true, schema: { type: "string" }, example: "Rock" }],
+        responses: {
+          200: {
+            description: "Coincidencias por género",
+            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Product" } } } },
+          },
+          400: { description: "Parámetro genre faltante" },
         },
       },
     },
@@ -232,8 +317,20 @@ export const openApiSpec = {
         summary: "Actualiza un vinilo existente (Administrador)",
         security: [{ AdminKeyAuth: [] }],
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/ProductInput" },
+            },
+          },
+        },
         responses: {
-          200: { description: "Producto actualizado" },
+          200: {
+            description: "Producto actualizado",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Product" } } },
+          },
+          400: { description: "Datos inválidos", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } } },
           403: { description: "Clave de administrador inválida o ausente" },
           404: { description: "Producto no encontrado" },
         },
@@ -270,7 +367,10 @@ export const openApiSpec = {
           },
         },
         responses: {
-          200: { description: "Cupón válido con monto de descuento calculado" },
+          200: {
+            description: "Cupón válido con monto de descuento calculado",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/CouponValidateResponse" } } },
+          },
           400: { description: "Cupón vencido, agotado, inactivo o por debajo del mínimo" },
           404: { description: "Cupón inexistente" },
         },
@@ -313,7 +413,10 @@ export const openApiSpec = {
           },
         },
         responses: {
-          201: { description: "Compra registrada exitosamente" },
+          201: {
+            description: "Compra registrada exitosamente",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/CreateOrderResponse" } } },
+          },
           400: { description: "Datos inválidos, cupón inválido o stock insuficiente" },
           404: { description: "Producto o cupón inexistente" },
         },

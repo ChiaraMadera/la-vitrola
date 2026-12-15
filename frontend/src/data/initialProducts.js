@@ -1,5 +1,5 @@
 /* ==========================================================================
-   La Vitrola — Catálogo inicial de 15 vinilos con tracklist verificado
+   La Vitrola — Catálogo inicial de 17 vinilos con tracklist verificado
    Sirve como respaldo local cuando el backend no está encendido y como
    enriquecimiento editorial (sello, formato, edición y lista de canciones).
    ========================================================================== */

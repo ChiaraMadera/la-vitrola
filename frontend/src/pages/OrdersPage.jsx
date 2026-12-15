@@ -6,29 +6,34 @@ import { lookupOrders } from "../services/api";
 import { formatPrice } from "../utils/formatters";
 
 export function OrdersPage() {
-  const { dataSource } = useStore();
+  const { dataSource, loadingProducts } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialQuery = searchParams.get("code") || searchParams.get("email") || "";
-  const [query, setQuery] = useState(initialQuery);
+  const urlQuery = (searchParams.get("code") || searchParams.get("email") || "").trim();
+  const [query, setQuery] = useState(urlQuery);
   const [orders, setOrders] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [searchNonce, setSearchNonce] = useState(0);
 
   useEffect(() => {
     document.title = "Mis Pedidos — La Vitrola";
   }, []);
 
   useEffect(() => {
-    if (!initialQuery.trim()) return;
+    setQuery(urlQuery);
+  }, [urlQuery]);
+
+  useEffect(() => {
+    if (loadingProducts || !urlQuery) return;
 
     let active = true;
     setLoading(true);
     setError("");
     setHasSearched(true);
 
-    lookupOrders({ source: dataSource, query: initialQuery })
+    lookupOrders({ source: dataSource, query: urlQuery })
       .then((results) => {
         if (!active) return;
         setOrders(results);
@@ -45,9 +50,9 @@ export function OrdersPage() {
     return () => {
       active = false;
     };
-  }, [initialQuery, dataSource]);
+  }, [urlQuery, dataSource, loadingProducts, searchNonce]);
 
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
     const clean = query.trim();
     if (!clean) {
@@ -55,21 +60,14 @@ export function OrdersPage() {
       return;
     }
 
-    setLoading(true);
     setError("");
-    setHasSearched(true);
+    const normalized = clean.includes("@") ? clean : clean.replace(/^#/, "");
+    const nextParams = clean.includes("@") ? { email: normalized } : { code: normalized };
 
-    const nextParams = clean.includes("@") ? { email: clean } : { code: clean.replace(/^#/, "") };
-    setSearchParams(nextParams, { replace: true });
-
-    try {
-      const results = await lookupOrders({ source: dataSource, query: clean });
-      setOrders(results);
-    } catch (err) {
-      setOrders([]);
-      setError(err?.message || "No se pudo consultar el pedido.");
-    } finally {
-      setLoading(false);
+    if (normalized === urlQuery) {
+      setSearchNonce((n) => n + 1);
+    } else {
+      setSearchParams(nextParams, { replace: true });
     }
   }
 

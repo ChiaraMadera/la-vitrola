@@ -22,8 +22,6 @@
   nav,
   footer,
   .navbar,
-  .site-navbar,
-  .site-footer,
   .page-header,
   .steps-bar,
   .receipt-actions,
@@ -68,14 +66,6 @@
     padding-bottom: 10pt;
     margin-bottom: 12pt;
     border-bottom: 1.5px solid #222222;
-  }
-
-  .receipt-print-brand strong {
-    display: block;
-    font-size: 13pt;
-    letter-spacing: 0.08em;
-    color: #111111;
-    text-align: right;
   }
 
   .receipt-print-brand span {
