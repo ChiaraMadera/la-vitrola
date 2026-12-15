@@ -9,7 +9,7 @@
 
 Aplicación web **full stack** de una disquería online especializada en discos de vinilo vintage y lanzamientos nuevos. Permite explorar el catálogo, consultar fichas técnicas y stock en tiempo real, gestionar un carrito con control estricto de inventario y confirmar compras con descuento de stock transaccional en SQLite.
 
-> **Documentación detallada:** [Backend (`backend/README.md`)](./backend/README.md) · [Frontend (`frontend/README.md`)](./frontend/README.md) · [Planificación del TP (`docs/planificacion.md`)](./docs/planificacion.md)
+> **Documentación detallada:** [Arquitectura (`docs/arquitectura.md`)](./docs/arquitectura.md) · [Backend (`backend/README.md`)](./backend/README.md) · [Frontend (`frontend/README.md`)](./frontend/README.md) · [Planificación (`docs/planificacion.md`)](./docs/planificacion.md) · [Postman (`docs/postman/README.md`)](./docs/postman/README.md)
 
 ---
 
@@ -32,7 +32,9 @@ Aplicación web **full stack** de una disquería online especializada en discos 
 - **Detalle de vinilo en tiempo real:** consulta `GET /api/products/:id`, muestra ficha técnica, tracklist por lado y deshabilita la compra cuando no hay stock disponible.
 - **Carrito persistente con control de stock:** altas, modificación de cantidades sin superar el stock real, eliminación, vaciado, subtotales y total en vivo.
 - **Checkout guiado por pasos:** flujo `Envío → Pago → Confirmar → Comprobante` con validaciones de contacto, dirección y tarjeta, cupones validados en servidor (`POST /api/coupons/validate`), registro en `POST /api/orders` y actualización automática de stock.
-- **Historial de compras y Swagger UI:** consulta de órdenes por código (`#VIT-XXXXXX`) o email en `/pedidos` (`GET /api/orders/:code`, `GET /api/orders?email=`) y documentación interactiva OpenAPI en `/api/docs`.
+- **Historial de compras y Swagger UI:** consulta de órdenes por código (`#VIT-XXXXXX`) o email en `/pedidos` (`GET /api/orders/:code`, `GET /api/orders?email=`), comprobante imprimible en PDF y documentación interactiva OpenAPI en `/api/docs`.
+- **Accesibilidad, SEO y Performance:** cumplimiento WCAG 2.1 AA (skip-link, foco visible, contrastes >= 4.5:1, formularios con `autoComplete`), Open Graph + JSON-LD (`WebSite` y `Product`/`Offer`), `robots.txt`, página 404 real y code splitting con `React.lazy`.
+- **Pruebas automatizadas y colección Postman:** 21 tests de integración en `backend/` con `node:test` sobre SQLite temporal aislada y colección lista para importar en `docs/postman/`.
 - **Persistencia transaccional:** las órdenes, sus ítems y el descuento de stock se ejecutan dentro de una transacción SQLite para evitar registros inconsistentes.
 
 ---
@@ -52,10 +54,13 @@ Aplicación web **full stack** de una disquería online especializada en discos 
 
 ```text
 la-vitrola/
-├── backend/              # API REST + esquema SQLite + seed idempotente (ver backend/README.md)
-├── frontend/             # SPA en React + Vite + proxy /api (ver frontend/README.md)
+├── backend/              # API REST + SQLite + tests + Swagger (ver backend/README.md)
+├── frontend/             # SPA React + Vite + a11y/SEO (ver frontend/README.md)
 ├── docs/
-│   └── planificacion.md  # Planificación del TP, identidad visual, modelo de datos e historial
+│   ├── arquitectura.md   # Diagramas de flujo y decisiones técnicas (ADRs)
+│   ├── planificacion.md  # Planificación del TP, identidad visual y modelo de datos
+│   ├── postman/          # Colección de Postman lista para importar
+│   └── mejoras/          # Registro detallado de mejoras implementadas
 └── README.md
 ```
 
@@ -100,9 +105,10 @@ npm run dev
 
 ### 4. Verificar que todo funciona
 
-- [ ] `GET http://localhost:3001/api/health` responde `200 OK`.
-- [ ] `http://localhost:5173` carga el catálogo desde SQLite a través del proxy `/api`.
-- [ ] Al confirmar una compra en `/checkout`, se muestra el comprobante `#VIT-XXXXXX` y el stock disminuye en la base de datos.
+- [ ] `cd backend && npm test` ejecuta los **21 tests de integración** en verde.
+- [ ] `GET http://localhost:3001/api/health` responde `200 OK` y `http://localhost:3001/api/docs` abre Swagger UI.
+- [ ] `http://localhost:5173` carga el catálogo paginado desde SQLite a través del proxy `/api`.
+- [ ] Al confirmar una compra en `/checkout` (opcionalmente con cupón `VINILO10`), se muestra el comprobante `#VIT-XXXXXX`, se descuenta el stock y queda consultable en `/pedidos`.
 
 ---
 

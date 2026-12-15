@@ -18,17 +18,18 @@ frontend/
 ├── vite.config.js              # Dev server (:5173) + proxy /api → http://localhost:3001
 ├── .env.example                # Variables VITE_API_URL y VITE_DATA_MODE
 ├── public/
-│   └── imagenes/               # Logo, ilustraciones de fortalezas y portadas
+│   ├── robots.txt              # Reglas de rastreo (bloquea /carrito, /checkout, /pedidos)
+│   └── imagenes/               # Logo, ilustraciones de fortalezas y 17 portadas
 └── src/
     ├── main.jsx                # Bootstrap CSS + hojas modulares (base, components, pages)
-    ├── App.jsx                 # Definición de rutas con React Router + Providers
-    ├── components/             # Layout, Navbar, Footer, VinylCard, AudioPreviewCard,
+    ├── App.jsx                 # Rutas SPA con React.lazy + Suspense + Providers
+    ├── components/             # Layout (skip-link), Navbar, Footer, VinylCard, AudioPreviewCard,
     │                           # StockIndicator, ConditionBadge, EmptyState, ToastContainer
     ├── context/                # StoreContext (catálogo, carrito, pedidos) y ToastContext
     ├── data/                   # initialProducts.js (17 vinilos, metadata editorial y respaldo local)
-    ├── hooks/                  # useDebounce.js
+    ├── hooks/                  # useDebounce.js, usePageMeta.js (SEO + JSON-LD + canonical)
     ├── pages/                  # HomePage, CatalogPage, ProductDetailPage, CartPage,
-    │                           # CheckoutPage, OrdersPage
+    │                           # CheckoutPage, OrdersPage, NotFoundPage
     ├── services/               # api.js (cliente REST /api + adaptador snake_case)
     ├── styles/                 # base.css, components.css, pages.css, audio-preview.css, receipt-print.css
     └── utils/                  # formatters.js (ARS, fechas, envíos, pagos, totales)
@@ -86,6 +87,7 @@ npm run preview
 | `/carrito` | `CartPage` | Gestión de cantidades respetando stock, subtotales, eliminación y resumen. |
 | `/checkout` | `CheckoutPage` | Flujo por pasos (`Envío → Pago → Confirmar → Comprobante`) con cupones, ticket imprimible en PDF y `POST /api/orders`. |
 | `/pedidos` | `OrdersPage` | Consulta de órdenes por código `#VIT-XXXXXX` o historial por email (`GET /api/orders`). |
+| `*` | `NotFoundPage` | Página 404 real (`noindex`) con accesos rápidos al catálogo e inicio. |
 
 ## Integración con la API
 
