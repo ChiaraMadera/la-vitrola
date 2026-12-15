@@ -22,14 +22,15 @@ frontend/
 └── src/
     ├── main.jsx                # Bootstrap CSS + hojas modulares (base, components, pages)
     ├── App.jsx                 # Definición de rutas con React Router + Providers
-    ├── components/             # Layout, Navbar, Footer, VinylCard, StockIndicator,
-    │                           # ConditionBadge, EmptyState, ToastContainer
+    ├── components/             # Layout, Navbar, Footer, VinylCard, AudioPreviewCard,
+    │                           # StockIndicator, ConditionBadge, EmptyState, ToastContainer
     ├── context/                # StoreContext (catálogo, carrito, pedidos) y ToastContext
-    ├── data/                   # initialProducts.js (metadata editorial y respaldo local)
+    ├── data/                   # initialProducts.js (17 vinilos, metadata editorial y respaldo local)
     ├── hooks/                  # useDebounce.js
-    ├── pages/                  # HomePage, CatalogPage, ProductDetailPage, CartPage, CheckoutPage
+    ├── pages/                  # HomePage, CatalogPage, ProductDetailPage, CartPage,
+    │                           # CheckoutPage, OrdersPage
     ├── services/               # api.js (cliente REST /api + adaptador snake_case)
-    ├── styles/                 # base.css, components.css, pages.css
+    ├── styles/                 # base.css, components.css, pages.css, audio-preview.css, receipt-print.css
     └── utils/                  # formatters.js (ARS, fechas, envíos, pagos, totales)
 ```
 
@@ -83,12 +84,15 @@ npm run preview
 | `/catalogo` | `CatalogPage` | Grilla responsive con búsqueda (`debounce`), filtros por condición y género, y ordenamiento. |
 | `/producto/:id` | `ProductDetailPage` | Ficha técnica, lista de canciones, stock actualizado desde `GET /api/products/:id` y control de compra. |
 | `/carrito` | `CartPage` | Gestión de cantidades respetando stock, subtotales, eliminación y resumen. |
-| `/checkout` | `CheckoutPage` | Flujo por pasos (`Envío → Pago → Confirmar → Comprobante`) conectado a `POST /api/orders`. |
+| `/checkout` | `CheckoutPage` | Flujo por pasos (`Envío → Pago → Confirmar → Comprobante`) con cupones, ticket imprimible en PDF y `POST /api/orders`. |
+| `/pedidos` | `OrdersPage` | Consulta de órdenes por código `#VIT-XXXXXX` o historial por email (`GET /api/orders`). |
 
 ## Integración con la API
 
 La capa centralizada vive en `src/services/api.js` y el estado global en `src/context/StoreContext.jsx`:
 
-- `GET /api/products` — carga inicial y refresco del catálogo/stock (`fetchProducts`).
+- `GET /api/products` — carga inicial, catálogo paginado/filtrado en SQL (`fetchCatalogPage`) y refresco de stock (`fetchProducts`).
 - `GET /api/products/:id` — carga del detalle actualizado al entrar o recargar un producto (`fetchProductById`).
+- `POST /api/coupons/validate` — validación de cupones promocionales en el checkout (`validateCoupon`).
 - `POST /api/orders` — confirma la compra, muestra el código real (`#VIT-XXXXXX`) y total del servidor, limpia el carrito y refresca el stock (también ante errores `400` de stock insuficiente).
+- `GET /api/orders/:code` y `GET /api/orders?email=` — consulta de comprobantes e historial en `/pedidos` (`lookupOrders`).

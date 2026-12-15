@@ -14,15 +14,26 @@ backend/
 ├── src/
 │   ├── controllers/
 │   │   ├── auth.admin.js          # Verificación de la clave de administrador
-│   │   ├── orders.controller.js   # Registro de compras y actualización de stock
-│   │   └── products.controller.js # Operaciones del catálogo
+│   │   ├── coupons.controller.js  # Validación de cupones promocionales
+│   │   ├── orders.controller.js   # Registro transaccional e historial de compras
+│   │   └── products.controller.js # Catálogo paginado, filtros y CRUD admin
 │   ├── db/
-│   │   ├── database.js            # Conexión SQLite y definición de tablas
-│   │   └── seed.js                # Inicialización y carga de vinilos de ejemplo
+│   │   ├── database.js            # Conexión SQLite y esquema (products, orders, order_items, coupons)
+│   │   └── seed.js                # Seed idempotente (17 vinilos + 3 cupones)
+│   ├── docs/
+│   │   └── openapi.js             # Especificación OpenAPI 3.0.3
 │   ├── routes/
-│   │   ├── orders.routes.js       # Rutas de compras
-│   │   └── products.routes.js     # Rutas de productos
-│   └── index.js                   # Configuración e inicio del servidor Express
+│   │   ├── coupons.routes.js      # Rutas de cupones (con rate limit)
+│   │   ├── docs.routes.js         # /api/docs (Swagger UI) y /api/docs.json
+│   │   ├── orders.routes.js       # Rutas de órdenes (con rate limit)
+│   │   └── products.routes.js     # Rutas de productos (con rate limit)
+│   ├── services/
+│   │   └── coupons.service.js     # Reglas de negocio de cupones
+│   ├── utils/
+│   │   └── httpError.js           # Error HTTP tipado
+│   ├── app.js                     # Configuración de Express (exportable para tests)
+│   └── index.js                   # Inicio del servidor HTTP
+├── tests/                         # Suites de integración (node:test + SQLite temporal)
 ├── package.json
 └── README.md
 ```
@@ -56,9 +67,9 @@ Usa una clave propia y no la compartas ni la subas al repositorio. El archivo `.
 
 La base de datos SQLite usa por defecto `backend/data/store.db` cuando ejecutas los comandos desde `backend/`. La carpeta se crea automáticamente si no existe.
 
-Al iniciar el servidor, se crean automáticamente las tablas `products`, `orders` y `order_items` si todavía no existen.
+Al iniciar el servidor, se crean automáticamente las tablas `products`, `orders`, `order_items` y `coupons` si todavía no existen.
 
-Para cargar los vinilos de ejemplo en la base de datos (3 clásicos base + 5 lanzamientos 2026), ejecuta:
+Para cargar los vinilos y cupones de ejemplo en la base de datos (17 vinilos con portadas locales + 3 cupones promocionales), ejecuta:
 
 ```bash
 npm run seed
@@ -105,7 +116,10 @@ Todas las rutas están bajo el prefijo `/api`.
 | `POST` | `/api/products` | Crea un producto | Administrador |
 | `PUT` | `/api/products/:id` | Actualiza un producto | Administrador |
 | `DELETE` | `/api/products/:id` | Elimina un producto | Administrador |
-| `POST` | `/api/orders` | Registra una compra y descuenta el stock | Público |
+| `POST` | `/api/coupons/validate` | Valida un cupón promocional en servidor | Público |
+| `POST` | `/api/orders` | Registra una compra, valida cupón/stock y descuenta stock | Público |
+| `GET` | `/api/orders?email=...` | Lista el historial de compras por email | Público |
+| `GET` | `/api/orders/:code` | Consulta una orden puntual por código (`VIT-XXXXXX`) | Público |
 
 Las operaciones de administrador requieren el encabezado `x-admin-key` con el mismo valor configurado en `ADMIN_KEY`.
 
@@ -139,7 +153,7 @@ curl -X POST http://localhost:3001/api/products \
 
 ### Registrar una compra
 
-`customer`, `email`, `shipping_method`, `address`, `payment_method` e `items` son obligatorios. `discount` y `shipping_cost` son opcionales y por defecto valen `0`. Cada artículo debe incluir un ID de producto (`product_id`, `productId` o `id`) y `quantity`.
+`customer`, `email`, `shipping_method`, `address`, `payment_method` e `items` son obligatorios. `coupon_code` y `shipping_cost` son opcionales (`shipping_cost` vale `0` por defecto). Los descuentos (10% por transferencia + cupón válido) se calculan exclusivamente en el servidor. Cada artículo debe incluir un ID de producto (`product_id`, `productId` o `id`) y `quantity`.
 
 ```json
 {
@@ -148,7 +162,7 @@ curl -X POST http://localhost:3001/api/products \
   "shipping_method": "Envío a domicilio",
   "address": "Calle 123",
   "payment_method": "Transferencia",
-  "discount": 0,
+  "coupon_code": "VINILO10",
   "shipping_cost": 1500,
   "items": [
     { "productId": 1, "quantity": 2 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { VinylCard } from "../components/VinylCard";
@@ -62,17 +62,31 @@ export function CatalogPage() {
   const [pageError, setPageError] = useState("");
 
   const debouncedQuery = useDebounce(query, 180);
+  const lastWrittenParamsRef = useRef(searchParams.toString());
 
   useEffect(() => {
     document.title = "Catálogo — La Vitrola";
   }, []);
 
-  // Sincroniza filtros cuando el usuario llega desde el navbar o footer con query params
+  // Sincroniza filtros cuando cambia la URL desde afuera (ej. clic en Navbar o Footer)
   useEffect(() => {
-    const paramCond = searchParams.get("condicion");
-    const paramQ = searchParams.get("q");
-    if (paramCond !== null) setCondicion(parseConditionParam(paramCond));
-    if (paramQ !== null) setQuery(paramQ);
+    const currentStr = searchParams.toString();
+    if (currentStr === lastWrittenParamsRef.current) return;
+    lastWrittenParamsRef.current = currentStr;
+
+    const nextCond = parseConditionParam(searchParams.get("condicion"));
+    const nextQ = searchParams.get("q") || "";
+    const nextGenero = searchParams.get("genero") || "todos";
+    const nextSort = parseSortParam(searchParams.get("sort"));
+    const nextStock = searchParams.get("stock") === "1";
+    const nextPage = parsePageParam(searchParams.get("page"));
+
+    setCondicion((prev) => (prev === nextCond ? prev : nextCond));
+    setQuery((prev) => (prev === nextQ ? prev : nextQ));
+    setGenero((prev) => (prev === nextGenero ? prev : nextGenero));
+    setSort((prev) => (prev === nextSort ? prev : nextSort));
+    setInStock((prev) => (prev === nextStock ? prev : nextStock));
+    setPage((prev) => (prev === nextPage ? prev : nextPage));
   }, [searchParams]);
 
   // Refleja filtros y página activa en la URL para permitir compartir o recargar
@@ -85,7 +99,9 @@ export function CatalogPage() {
     if (inStock) nextParams.set("stock", "1");
     if (page > 1) nextParams.set("page", String(page));
 
-    if (nextParams.toString() !== searchParams.toString()) {
+    const nextStr = nextParams.toString();
+    if (nextStr !== searchParams.toString()) {
+      lastWrittenParamsRef.current = nextStr;
       setSearchParams(nextParams, { replace: true });
     }
   }, [condicion, debouncedQuery, genero, sort, inStock, page, searchParams, setSearchParams]);

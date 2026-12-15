@@ -212,13 +212,29 @@ export function createProduct(req, res) {
       price,
       stock,
       image_url = "",
-    } = req.body;
+    } = req.body ?? {};
 
-    if (!title || !artist || !description || !condition || !genre_music || year === undefined || price === undefined || stock === undefined) {
+    const cleanTitle = typeof title === "string" ? title.trim() : "";
+    const cleanArtist = typeof artist === "string" ? artist.trim() : "";
+    const cleanDescription = typeof description === "string" ? description.trim() : "";
+    const cleanCondition = typeof condition === "string" ? condition.trim().toLowerCase() : "";
+    const cleanGenre = typeof genre_music === "string" ? genre_music.trim() : "";
+    const cleanImageUrl = typeof image_url === "string" ? image_url.trim() : "";
+
+    if (
+      !cleanTitle ||
+      !cleanArtist ||
+      !cleanDescription ||
+      !cleanCondition ||
+      !cleanGenre ||
+      year === undefined ||
+      price === undefined ||
+      stock === undefined
+    ) {
       return res.status(400).json({ message: "Todos los campos principales son obligatorios" });
     }
 
-    if (condition !== "vintage" && condition !== "nuevo") {
+    if (cleanCondition !== "vintage" && cleanCondition !== "nuevo") {
       return res.status(400).json({ message: "La condición debe ser 'vintage' o 'nuevo'" });
     }
 
@@ -247,16 +263,16 @@ export function createProduct(req, res) {
     `);
 
     const result = insert.run(
-      title.trim(),
-      artist.trim(),
-      description.trim(),
-      condition,
-      genre_music.trim(),
-      Number(year),
-      featured ? 1 : 0, 
-      Number(price),
-      Number(stock),
-      image_url.trim()
+      cleanTitle,
+      cleanArtist,
+      cleanDescription,
+      cleanCondition,
+      cleanGenre,
+      numericYear,
+      featured ? 1 : 0,
+      numericPrice,
+      numericStock,
+      cleanImageUrl
     );
 
     const newProduct = db.prepare("SELECT * FROM products WHERE id = ?").get(result.lastInsertRowid);
@@ -276,16 +292,26 @@ export function updateProduct(req, res) {
       return res.status(404).json({ message: "Producto no encontrado" });
     }
 
-    const title = req.body.title !== undefined ? req.body.title.trim() : existing.title;
-    const artist = req.body.artist !== undefined ? req.body.artist.trim() : existing.artist;
-    const description = req.body.description !== undefined ? req.body.description.trim() : existing.description;
-    const condition = req.body.condition !== undefined ? req.body.condition : existing.condition;
-    const genre_music = req.body.genre_music !== undefined ? req.body.genre_music.trim() : existing.genre_music;
-    const year = req.body.year !== undefined ? Number(req.body.year) : existing.year;
-    const featured = req.body.featured !== undefined ? (req.body.featured ? 1 : 0) : existing.featured;
-    const price = req.body.price !== undefined ? Number(req.body.price) : existing.price;
-    const stock = req.body.stock !== undefined ? Number(req.body.stock) : existing.stock;
-    const image_url = req.body.image_url !== undefined ? req.body.image_url.trim() : existing.image_url;
+    const body = req.body ?? {};
+    const title = body.title !== undefined ? (typeof body.title === "string" ? body.title.trim() : "") : existing.title;
+    const artist = body.artist !== undefined ? (typeof body.artist === "string" ? body.artist.trim() : "") : existing.artist;
+    const description = body.description !== undefined ? (typeof body.description === "string" ? body.description.trim() : "") : existing.description;
+    const condition = body.condition !== undefined ? (typeof body.condition === "string" ? body.condition.trim().toLowerCase() : "") : existing.condition;
+    const genre_music = body.genre_music !== undefined ? (typeof body.genre_music === "string" ? body.genre_music.trim() : "") : existing.genre_music;
+    const year = body.year !== undefined ? Number(body.year) : existing.year;
+    const featured = body.featured !== undefined ? (body.featured ? 1 : 0) : existing.featured;
+    const price = body.price !== undefined ? Number(body.price) : existing.price;
+    const stock = body.stock !== undefined ? Number(body.stock) : existing.stock;
+    const image_url =
+      body.image_url !== undefined
+        ? typeof body.image_url === "string"
+          ? body.image_url.trim()
+          : ""
+        : existing.image_url;
+
+    if (!title || !artist || !description || !genre_music) {
+      return res.status(400).json({ message: "Los campos de texto obligatorios no pueden estar vacíos" });
+    }
 
     if (condition !== "vintage" && condition !== "nuevo") {
       return res.status(400).json({ message: "La condición debe ser 'vintage' o 'nuevo'" });

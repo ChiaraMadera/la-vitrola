@@ -86,7 +86,7 @@ npm run seed
 npm run dev
 ```
 
-`npm run seed` es idempotente: carga los 8 vinilos iniciales (3 clásicos + 5 lanzamientos 2026) sin duplicar registros existentes.
+`npm run seed` es idempotente: carga los **17 vinilos iniciales** (con sus portadas locales) y **3 cupones de descuento** (`VINILO10`, `VITROLA15`, `BIENVENIDA`) sin duplicar registros existentes.
 
 ### 3. Levantar el Frontend (`http://localhost:5173`)
 
@@ -149,10 +149,10 @@ npm run dev
   "condition": "nuevo",
   "genre_music": "Rock",
   "year": 1969,
-  "featured": 1,
+  "featured": true,
   "price": 45000,
   "stock": 5,
-  "image_url": "https://coverartarchive.org/release-group/9162580e-5df4-32de-80cc-f45a8d8a9b1d/front-500"
+  "image_url": "/imagenes/PRODUCTOS/ABBEY_ROAD_The_Beatles.jpg"
 }
 ```
 
@@ -165,8 +165,8 @@ npm run dev
   "shipping_method": "Envío a domicilio",
   "address": "Av. Corrientes 1240, CABA (CP C1043)",
   "payment_method": "Tarjeta de crédito / débito",
-  "discount": 0,
-  "shipping_cost": 4500,
+  "coupon_code": "VINILO10",
+  "shipping_cost": 8500,
   "items": [
     { "productId": 1, "quantity": 2 },
     { "productId": 4, "quantity": 1 }
@@ -178,10 +178,14 @@ npm run dev
 
 ```json
 {
-  "message": "Order created successfully",
+  "message": "Compra registrada exitosamente",
   "order_id": 10,
   "code": "VIT-482910",
-  "total": 186500
+  "subtotal": 182000,
+  "discount": 18200,
+  "coupon_code": "VINILO10",
+  "shipping_cost": 8500,
+  "total": 172300
 }
 ```
 

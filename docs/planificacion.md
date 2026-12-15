@@ -33,8 +33,7 @@ Integrar frontend, backend y base de datos relacional en una aplicación web fun
 - **Administración de catálogo (API):** operaciones `POST`, `PUT` y `DELETE` sobre `/api/products` protegidas mediante header `x-admin-key`.
 
 ### Pendientes / opcionales
-- Historial de compras para el usuario.
-- Colección de Postman versionada en el repositorio.
+- Favoritos / Wishlist y reseñas de discos (descartados del alcance de entrega actual).
 
 ---
 
@@ -81,10 +80,11 @@ Integrar frontend, backend y base de datos relacional en una aplicación web fun
   - `condition` acepta `vintage` o `nuevo`.
   - `featured` se almacena como `0` o `1`.
   - `price` y `stock` no pueden ser negativos (`CHECK`).
-- **`orders`:** `id`, `code`, `created_at`, `customer`, `email`, `shipping_method`, `address`, `payment_method`, `discount`, `shipping_cost`, `total`.
+- **`orders`:** `id`, `code`, `created_at`, `customer`, `email`, `shipping_method`, `address`, `payment_method`, `coupon_code`, `discount`, `shipping_cost`, `total`.
 - **`order_items`:** `id`, `order_id` (FK → `orders.id`), `product_id` (FK → `products.id`), `quantity`, `unit_price`.
   - La cantidad debe ser mayor que cero.
   - Una compra, sus artículos y la reducción de stock se procesan dentro de una transacción para evitar registros parciales.
+- **`coupons`:** `id`, `code` (UNIQUE), `discount_type` (`percent` | `fixed`), `discount_value`, `min_subtotal`, `max_uses`, `used_count`, `expires_at`, `active`.
 
 ---
 
@@ -92,7 +92,7 @@ Integrar frontend, backend y base de datos relacional en una aplicación web fun
 
 - **Estado global unificado:** el estado del catálogo y el carrito se consolidó en `StoreContext` (`frontend/src/context/StoreContext.jsx`) junto con la capa centralizada de llamadas `fetch` en `frontend/src/services/api.js`.
 - **Sincronización de stock:** el detalle consulta `GET /api/products/:id` y el checkout refresca el catálogo contra `GET /api/products` tanto al confirmar `POST /api/orders` como ante errores de stock en servidor.
-- **Seed inicial ampliada e idempotente:** `backend/src/db/seed.js` conserva los 3 vinilos base y suma 5 lanzamientos 2026 con sus portadas, evitando duplicados al re-ejecutar `npm run seed`.
+- **Seed inicial ampliada e idempotente:** `backend/src/db/seed.js` carga los **17 vinilos** con portadas locales y **3 cupones promocionales** (`VINILO10`, `VITROLA15`, `BIENVENIDA`), evitando duplicados al re-ejecutar `npm run seed`.
 - **Entorno Node.js:** se recomienda **Node 20 o 22 LTS** para garantizar compatibilidad de `better-sqlite3` sin errores de compilación nativa.
 
 ---
