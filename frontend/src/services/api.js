@@ -50,15 +50,23 @@ function normalizeImagePath(url) {
   return `/${url.replace(/^im[aá]genes\//i, "imagenes/")}`;
 }
 
+function normalizeLookupText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
 function findEditorialReference(raw) {
-  const rawTitle = String(raw.title ?? raw.nombre ?? "").trim().toLowerCase();
-  const rawArtist = String(raw.artist ?? raw.artista ?? "").trim().toLowerCase();
+  const rawTitle = normalizeLookupText(raw.title ?? raw.nombre);
+  const rawArtist = normalizeLookupText(raw.artist ?? raw.artista);
 
   return (
     INITIAL_PRODUCTS.find(
       (ref) =>
-        ref.nombre.toLowerCase() === rawTitle &&
-        (!rawArtist || ref.artista.toLowerCase() === rawArtist)
+        normalizeLookupText(ref.nombre) === rawTitle &&
+        (!rawArtist || normalizeLookupText(ref.artista) === rawArtist)
     ) || null
   );
 }
@@ -72,11 +80,14 @@ export function normalizeProduct(raw, index = 0) {
   const condicionRaw = String(raw.condition ?? raw.condicion ?? "nuevo").toLowerCase();
   const condicion = condicionRaw === "vintage" ? "vintage" : "nuevo";
   const imageFromRaw = normalizeImagePath(raw.image_url ?? raw.imagen_url ?? "");
+  const nombre = raw.title ?? raw.nombre ?? "Vinilo sin título";
+  const artista = raw.artist ?? raw.artista ?? "Artista desconocido";
+  const searchQuery = encodeURIComponent(`${artista} ${nombre}`.trim());
 
   return {
     id: Number(raw.id),
-    nombre: raw.title ?? raw.nombre ?? "Vinilo sin título",
-    artista: raw.artist ?? raw.artista ?? "Artista desconocido",
+    nombre,
+    artista,
     descripcion:
       raw.description ??
       raw.descripcion ??
@@ -93,6 +104,17 @@ export function normalizeProduct(raw, index = 0) {
     enArco: Boolean(raw.enArco ?? ref?.enArco ?? false),
     edicionClase: raw.edicionClase ?? ref?.edicionClase ?? "edition-classic",
     imagen_url: imageFromRaw || ref?.imagen_url || "/imagenes/Logo.png",
+    audio_preview_url: raw.audio_preview_url ?? raw.audioPreviewUrl ?? ref?.audio_preview_url ?? "",
+    spotify_url:
+      raw.spotify_url ??
+      raw.spotifyUrl ??
+      ref?.spotify_url ??
+      `https://open.spotify.com/search/${searchQuery}`,
+    youtube_url:
+      raw.youtube_url ??
+      raw.youtubeUrl ??
+      ref?.youtube_url ??
+      `https://www.youtube.com/results?search_query=${searchQuery}+full+album`,
     canciones: Array.isArray(raw.canciones)
       ? raw.canciones
       : Array.isArray(ref?.canciones)

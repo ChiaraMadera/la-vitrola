@@ -251,11 +251,19 @@ export const INITIAL_PRODUCTS = [
     canciones: [
       {
         lado: "Lado A",
-        pistas: ["Espresso"]
+        pistas: [
+          "Espresso",
+          "Espresso (Double Shot Version)",
+          "Espresso (On Vacation Version)"
+        ]
       },
       {
         lado: "Lado B",
-        pistas: ["Espresso (On Vacation)"]
+        pistas: [
+          "Espresso (Decaf Version)",
+          "Espresso (Mochapella Version)",
+          "Espresso (Espressooooo Version)"
+        ]
       }
     ]
   },
@@ -546,6 +554,92 @@ export const INITIAL_PRODUCTS = [
           "Less",
           "Expectations",
           "Cigarette Smoke"
+        ]
+      }
+    ]
+  },
+  {
+    id: 16,
+    nombre: "Abbey Road",
+    artista: "The Beatles",
+    descripcion:
+      "Undécimo álbum de estudio de The Beatles, grabado en los emblemáticos estudios Abbey Road de Londres. Edición remasterizada en vinilo de 180g con Come Together, Something, Here Comes the Sun y el inolvidable medley del Lado B.",
+    condicion: "nuevo",
+    genero: "Rock",
+    anio: 1969,
+    sello: "Apple Records",
+    formato: 'LP 12" · 180g · 33 RPM · Remasterizado',
+    precio: 45000,
+    stock: 5,
+    destacado: true,
+    enArco: false,
+    edicionClase: "edition-remaster",
+    imagen_url: "/imagenes/PRODUCTOS/ABBEY_ROAD_The_Beatles.jpg",
+    canciones: [
+      {
+        lado: "Lado A",
+        pistas: [
+          "Come Together",
+          "Something",
+          "Maxwell's Silver Hammer",
+          "Oh! Darling",
+          "Octopus's Garden",
+          "I Want You (She's So Heavy)"
+        ]
+      },
+      {
+        lado: "Lado B",
+        pistas: [
+          "Here Comes the Sun",
+          "Because",
+          "You Never Give Me Your Money",
+          "Sun King",
+          "Mean Mr. Mustard",
+          "Polythene Pam",
+          "She Came In Through the Bathroom Window",
+          "Golden Slumbers",
+          "Carry That Weight",
+          "The End",
+          "Her Majesty"
+        ]
+      }
+    ]
+  },
+  {
+    id: 17,
+    nombre: "Clics Modernos",
+    artista: "Charly García",
+    descripcion:
+      "Segundo álbum solista de Charly García, grabado en Nueva York en 1983 y considerado una obra cumbre del rock argentino. Reedición en vinilo de 180g con Nos siguen pegando abajo, No me dejan salir y Los dinosaurios.",
+    condicion: "nuevo",
+    genero: "Rock Nacional",
+    anio: 1983,
+    sello: "SG Discos / Interdisc",
+    formato: 'LP 12" · 180g · 33 RPM · Reedición',
+    precio: 42000,
+    stock: 4,
+    destacado: false,
+    enArco: false,
+    edicionClase: "edition-collector",
+    imagen_url: "/imagenes/PRODUCTOS/CLICS_MODERNOS_Charly_Garcia.jpg",
+    canciones: [
+      {
+        lado: "Lado A",
+        pistas: [
+          "Nos siguen pegando abajo (Pecado mortal)",
+          "No soy un extraño",
+          "Dos cero uno (Transas)",
+          "Nuevos trapos",
+          "Bancate ese defecto"
+        ]
+      },
+      {
+        lado: "Lado B",
+        pistas: [
+          "No me dejan salir",
+          "Los dinosaurios",
+          "Plateado sobre plateado (Huellas en el mar)",
+          "Ojos de videotape"
         ]
       }
     ]

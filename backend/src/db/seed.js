@@ -5,20 +5,21 @@ const sampleVinyls = [
   {
     title: "Abbey Road",
     artist: "The Beatles",
-    description: "Remastered 180g vinyl edition.",
+    description:
+      "Undécimo álbum de estudio de The Beatles, grabado en los emblemáticos estudios Abbey Road de Londres. Edición remasterizada en vinilo de 180g con Come Together, Something, Here Comes the Sun y el inolvidable medley del Lado B.",
     condition: "nuevo",
     genre_music: "Rock",
     year: 1969,
     featured: 1,
     price: 45000,
     stock: 5,
-    image_url:
-      "https://coverartarchive.org/release-group/9162580e-5df4-32de-80cc-f45a8d8a9b1d/front-500",
+    image_url: "/imagenes/PRODUCTOS/ABBEY_ROAD_The_Beatles.jpg",
   },
   {
     title: "The Dark Side of the Moon",
     artist: "Pink Floyd",
-    description: "Classic progressive rock album on vinyl.",
+    description:
+      "Obra maestra del rock progresivo en edición vintage de 1973 bajo el legendario sello Harvest Records. Tapa desplegable gatefold con sonido profundo ideal para equipos de alta fidelidad.",
     condition: "vintage",
     genre_music: "Progressive Rock",
     year: 1973,
@@ -30,15 +31,15 @@ const sampleVinyls = [
   {
     title: "Clics Modernos",
     artist: "Charly Garcia",
-    description: "Iconic Argentine rock album reissued on vinyl.",
+    description:
+      "Segundo álbum solista de Charly García, grabado en Nueva York en 1983 y considerado una obra cumbre del rock argentino. Reedición en vinilo de 180g con Nos siguen pegando abajo, No me dejan salir y Los dinosaurios.",
     condition: "nuevo",
     genre_music: "Rock Nacional",
     year: 1983,
     featured: 0,
     price: 42000,
     stock: 4,
-    image_url:
-      "https://upload.wikimedia.org/wikipedia/en/7/73/Clics_modernos.jpg",
+    image_url: "/imagenes/PRODUCTOS/CLICS_MODERNOS_Charly_Garcia.jpg",
   },
   {
     title: "ARIRANG",
@@ -259,11 +260,11 @@ const sampleCoupons = [
 initDatabase();
 
 const findExisting = db.prepare(
-  "SELECT id, image_url FROM products WHERE title = ? AND artist = ? LIMIT 1"
+  "SELECT id, image_url, description FROM products WHERE title = ? AND artist = ? LIMIT 1"
 );
 
-const updateImage = db.prepare(
-  "UPDATE products SET image_url = ? WHERE id = ?"
+const updateDetails = db.prepare(
+  "UPDATE products SET image_url = ?, description = ? WHERE id = ?"
 );
 
 const insert = db.prepare(`
@@ -282,17 +283,23 @@ const insertCoupon = db.prepare(`
 
 const seed = db.transaction((items, coupons) => {
   let inserted = 0;
-  let updatedImages = 0;
+  let updated = 0;
   let insertedCoupons = 0;
-
   for (const item of items) {
     const existing = findExisting.get(item.title, item.artist);
     if (!existing) {
       insert.run(item);
       inserted += 1;
-    } else if (item.image_url && existing.image_url !== item.image_url) {
-      updateImage.run(item.image_url, existing.id);
-      updatedImages += 1;
+    } else if (
+      (item.image_url && existing.image_url !== item.image_url) ||
+      (item.description && existing.description !== item.description)
+    ) {
+      updateDetails.run(
+        item.image_url || existing.image_url,
+        item.description || existing.description,
+        existing.id
+      );
+      updated += 1;
     }
   }
 
@@ -303,10 +310,10 @@ const seed = db.transaction((items, coupons) => {
     }
   }
 
-  return { inserted, updatedImages, insertedCoupons };
+  return { inserted, updated, insertedCoupons };
 });
 
-const { inserted, updatedImages, insertedCoupons } = seed(sampleVinyls, sampleCoupons);
+const { inserted, updated, insertedCoupons } = seed(sampleVinyls, sampleCoupons);
 console.log(
-  `Seed complete: ${inserted} new vinyls inserted, ${updatedImages} covers updated, ${insertedCoupons} new coupons inserted.`
+  `Seed complete: ${inserted} new vinyls inserted, ${updated} vinyls updated, ${insertedCoupons} new coupons inserted.`
 );
