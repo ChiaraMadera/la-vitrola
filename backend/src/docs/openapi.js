@@ -1,3 +1,39 @@
+const productProperties = {
+  title: { type: "string", example: "Abbey Road" },
+  artist: { type: "string", example: "The Beatles" },
+  description: { type: "string", example: "Remastered 180g vinyl edition." },
+  condition: { type: "string", enum: ["vintage", "nuevo"], example: "nuevo" },
+  genre_music: { type: "string", example: "Rock" },
+  year: { type: "integer", example: 1969 },
+  featured: { type: "boolean", example: true },
+  price: { type: "number", minimum: 0, example: 45000 },
+  stock: { type: "integer", minimum: 0, example: 5 },
+  image_url: { type: "string", example: "/imagenes/PRODUCTOS/ABBEY_ROAD_The_Beatles.jpg" },
+};
+
+function createProductSearchPath(paramName, summary, example) {
+  return {
+    get: {
+      tags: ["Products"],
+      summary,
+      parameters: [
+        { name: paramName, in: "query", required: true, schema: { type: "string" }, example },
+      ],
+      responses: {
+        200: {
+          description: `Coincidencias por ${paramName}`,
+          content: {
+            "application/json": {
+              schema: { type: "array", items: { $ref: "#/components/schemas/Product" } },
+            },
+          },
+        },
+        400: { description: `Parámetro ${paramName} faltante` },
+      },
+    },
+  };
+}
+
 export const openApiSpec = {
   openapi: "3.0.3",
   info: {
@@ -32,33 +68,22 @@ export const openApiSpec = {
         type: "object",
         properties: {
           id: { type: "integer", example: 1 },
-          title: { type: "string", example: "Abbey Road" },
-          artist: { type: "string", example: "The Beatles" },
-          description: { type: "string", example: "Remastered 180g vinyl edition." },
-          condition: { type: "string", enum: ["vintage", "nuevo"], example: "nuevo" },
-          genre_music: { type: "string", example: "Rock" },
-          year: { type: "integer", example: 1969 },
-          featured: { type: "boolean", example: true },
-          price: { type: "number", example: 45000 },
-          stock: { type: "integer", example: 5 },
-          image_url: { type: "string", example: "/imagenes/PRODUCTOS/ARIRANG_BTS.jpg" },
+          ...productProperties,
         },
       },
       ProductInput: {
         type: "object",
-        required: ["title", "artist", "description", "condition", "genre_music", "year", "price", "stock"],
-        properties: {
-          title: { type: "string", example: "Abbey Road" },
-          artist: { type: "string", example: "The Beatles" },
-          description: { type: "string", example: "Remastered 180g vinyl edition." },
-          condition: { type: "string", enum: ["vintage", "nuevo"], example: "nuevo" },
-          genre_music: { type: "string", example: "Rock" },
-          year: { type: "integer", example: 1969 },
-          featured: { type: "boolean", example: true },
-          price: { type: "number", minimum: 0, example: 45000 },
-          stock: { type: "integer", minimum: 0, example: 5 },
-          image_url: { type: "string", example: "/imagenes/PRODUCTOS/ABBEY_ROAD_The_Beatles.jpg" },
-        },
+        required: [
+          "title",
+          "artist",
+          "description",
+          "condition",
+          "genre_music",
+          "year",
+          "price",
+          "stock",
+        ],
+        properties: productProperties,
       },
       CouponValidateResponse: {
         type: "object",
@@ -257,48 +282,9 @@ export const openApiSpec = {
         },
       },
     },
-    "/api/products/title": {
-      get: {
-        tags: ["Products"],
-        summary: "Busca vinilos por título",
-        parameters: [{ name: "title", in: "query", required: true, schema: { type: "string" }, example: "Abbey" }],
-        responses: {
-          200: {
-            description: "Coincidencias por título",
-            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Product" } } } },
-          },
-          400: { description: "Parámetro title faltante" },
-        },
-      },
-    },
-    "/api/products/artist": {
-      get: {
-        tags: ["Products"],
-        summary: "Busca vinilos por artista",
-        parameters: [{ name: "artist", in: "query", required: true, schema: { type: "string" }, example: "Beatles" }],
-        responses: {
-          200: {
-            description: "Coincidencias por artista",
-            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Product" } } } },
-          },
-          400: { description: "Parámetro artist faltante" },
-        },
-      },
-    },
-    "/api/products/genre": {
-      get: {
-        tags: ["Products"],
-        summary: "Filtra vinilos por género musical",
-        parameters: [{ name: "genre", in: "query", required: true, schema: { type: "string" }, example: "Rock" }],
-        responses: {
-          200: {
-            description: "Coincidencias por género",
-            content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Product" } } } },
-          },
-          400: { description: "Parámetro genre faltante" },
-        },
-      },
-    },
+    "/api/products/title": createProductSearchPath("title", "Busca vinilos por título", "Abbey"),
+    "/api/products/artist": createProductSearchPath("artist", "Busca vinilos por artista", "Beatles"),
+    "/api/products/genre": createProductSearchPath("genre", "Filtra vinilos por género musical", "Rock"),
     "/api/products/{id}": {
       get: {
         tags: ["Products"],
