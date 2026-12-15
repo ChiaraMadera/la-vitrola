@@ -33,7 +33,10 @@ export function VinylCard({ product }) {
             <img
               src={product.imagen_url}
               alt={`Portada de ${product.nombre} - ${product.artista}`}
+              width="320"
+              height="320"
               loading="lazy"
+              decoding="async"
             />
           </div>
           <div

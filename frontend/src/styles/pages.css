@@ -1925,3 +1925,9 @@
     flex-direction: column;
   }
 }
+
+/* Mostrar tooltip del arco Hero también al navegar con teclado */
+.arc-item:focus-visible .arc-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}

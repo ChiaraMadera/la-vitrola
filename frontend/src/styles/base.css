@@ -28,12 +28,12 @@
   --color-action-primary: var(--palette-red);
   --color-action-primary-hover: var(--palette-red-dark);
   --color-action-accent: var(--palette-apricot);
-  --color-action-accent-hover: var(--palette-apricot-dark);
+  --color-action-accent-hover: #E6AA52;
   --color-badge-vintage: var(--palette-apricot);
   --color-badge-new: var(--palette-candy);
   --color-badge-soldout: var(--palette-red);
   --color-status-ok: #1F7A53;
-  --color-status-low: #A66510;
+  --color-status-low: #8A5008;
   --color-status-out: var(--palette-red);
 
   /* Bordes y sombras */
@@ -170,3 +170,56 @@ img {
   font-weight: 800;
 }
 
+
+/* Accesibilidad: skip-link y foco visible global (Modern Web Guidance) */
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2000;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.65rem 1.1rem;
+  clip-path: none;
+  overflow: visible;
+  white-space: normal;
+  border-radius: var(--radius-sm);
+  background-color: var(--palette-cherry);
+  color: var(--palette-beige);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+}
+
+main:focus {
+  outline: none;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-action-primary);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+.footer-heading {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-action-accent);
+  margin-bottom: var(--space-sm);
+}
+
+.empty-state-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  margin-bottom: var(--space-xs);
+}

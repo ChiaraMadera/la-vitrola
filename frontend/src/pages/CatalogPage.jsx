@@ -4,6 +4,7 @@ import { EmptyState } from "../components/EmptyState";
 import { VinylCard } from "../components/VinylCard";
 import { useStore } from "../context/StoreContext";
 import { useDebounce } from "../hooks/useDebounce";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { fetchCatalogPage } from "../services/api";
 
 const PAGE_SIZE = 6;
@@ -64,9 +65,11 @@ export function CatalogPage() {
   const debouncedQuery = useDebounce(query, 180);
   const lastWrittenParamsRef = useRef(searchParams.toString());
 
-  useEffect(() => {
-    document.title = "Catálogo — La Vitrola";
-  }, []);
+  usePageMeta({
+    title: "Catálogo de Vinilos — La Vitrola",
+    description:
+      "Explorá nuestro catálogo de discos de vinilo vintage y lanzamientos nuevos con filtros por género, condición y stock en tiempo real."
+  });
 
   // Sincroniza filtros cuando cambia la URL desde afuera (ej. clic en Navbar o Footer)
   useEffect(() => {
@@ -178,15 +181,15 @@ export function CatalogPage() {
         <div className="container">
           <nav className="breadcrumb" aria-label="Ruta">
             <Link to="/">Inicio</Link>
-            <span>/</span>
-            <span>Catálogo</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Catálogo</span>
           </nav>
 
           <div className="page-header-row">
             <div>
               <h1 className="section-title">Catálogo de vinilos</h1>
             </div>
-            <span className="results-counter tabular-nums">
+            <span className="results-counter tabular-nums" aria-live="polite">
               Mostrando {pageItems.length} de {pagination.total} vinilos
             </span>
           </div>
@@ -215,7 +218,7 @@ export function CatalogPage() {
               </div>
 
               <div className="filter-search">
-                <label className="sr-only" htmlFor="catalog-search">
+                <label className="visually-hidden" htmlFor="catalog-search">
                   Buscar por artista o álbum
                 </label>
                 <input
@@ -229,7 +232,7 @@ export function CatalogPage() {
               </div>
 
               <div className="filter-select-wrap">
-                <label className="sr-only" htmlFor="catalog-genre">
+                <label className="visually-hidden" htmlFor="catalog-genre">
                   Filtrar por género
                 </label>
                 <select
@@ -248,7 +251,7 @@ export function CatalogPage() {
               </div>
 
               <div className="filter-select-wrap">
-                <label className="sr-only" htmlFor="catalog-sort">
+                <label className="visually-hidden" htmlFor="catalog-sort">
                   Ordenar por
                 </label>
                 <select

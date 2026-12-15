@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { useStore } from "../context/StoreContext";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { lookupOrders } from "../services/api";
 import { formatPrice } from "../utils/formatters";
 
@@ -17,9 +18,11 @@ export function OrdersPage() {
   const [error, setError] = useState("");
   const [searchNonce, setSearchNonce] = useState(0);
 
-  useEffect(() => {
-    document.title = "Mis Pedidos — La Vitrola";
-  }, []);
+  usePageMeta({
+    title: "Mis Pedidos — La Vitrola",
+    description: "Consultá tus órdenes de compra en La Vitrola por código o email.",
+    noindex: true
+  });
 
   useEffect(() => {
     setQuery(urlQuery);
@@ -77,8 +80,8 @@ export function OrdersPage() {
         <div className="container">
           <nav className="breadcrumb" aria-label="Ruta">
             <Link to="/">Inicio</Link>
-            <span>/</span>
-            <span>Mis pedidos</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Mis pedidos</span>
           </nav>
 
           <div className="page-header-row">
@@ -93,7 +96,7 @@ export function OrdersPage() {
       <section className="section">
         <div className="container">
           <form className="orders-search-bar" onSubmit={handleSubmit} noValidate>
-            <label className="sr-only" htmlFor="orders-lookup-input">
+            <label className="visually-hidden" htmlFor="orders-lookup-input">
               Código de orden o email
             </label>
             <input

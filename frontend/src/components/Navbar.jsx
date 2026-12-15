@@ -45,7 +45,12 @@ export function Navbar() {
       <div className="navbar-top-tier">
         <div className="container navbar-top-inner">
           <div className="navbar-search-slot">
-            <form className="nav-search" role="search" onSubmit={handleSearchSubmit}>
+            <form
+              className="nav-search"
+              role="search"
+              aria-label="Buscar vinilos (escritorio)"
+              onSubmit={handleSearchSubmit}
+            >
               <SearchIcon />
               <input
                 type="search"
@@ -57,8 +62,14 @@ export function Navbar() {
             </form>
           </div>
 
-          <Link to="/" className="navbar-brand" aria-label="La Vitrola - Inicio">
-            <img src="/imagenes/Logo.png" alt="La Vitrola — Discos de vinilo" className="brand-logo" />
+          <Link to="/" className="navbar-brand" aria-label="La Vitrola — Inicio">
+            <img
+              src="/imagenes/Logo.png"
+              alt=""
+              width="92"
+              height="34"
+              className="brand-logo"
+            />
           </Link>
 
           <div className="navbar-right-controls">
@@ -144,7 +155,12 @@ export function Navbar() {
             </nav>
 
             <div className="mobile-search-wrap">
-              <form className="nav-search" role="search" onSubmit={handleSearchSubmit}>
+              <form
+                className="nav-search"
+                role="search"
+                aria-label="Buscar vinilos (móvil)"
+                onSubmit={handleSearchSubmit}
+              >
                 <SearchIcon />
                 <input
                   type="search"

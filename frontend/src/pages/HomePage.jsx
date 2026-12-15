@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { VinylCard } from "../components/VinylCard";
 import { useStore } from "../context/StoreContext";
+import { usePageMeta } from "../hooks/usePageMeta";
 import { FEATURED_DOTS_COUNT, MAX_FEATURED } from "../utils/formatters";
 
 const CRATE_STRENGTHS = [
@@ -50,9 +51,22 @@ export function HomePage() {
   const [canNext, setCanNext] = useState(true);
   const [activeDot, setActiveDot] = useState(0);
 
-  useEffect(() => {
-    document.title = "La Vitrola — Discos de Vinilo Vintage y Nuevos";
-  }, []);
+  usePageMeta({
+    title: "La Vitrola — Discos de Vinilo Vintage y Nuevos",
+    description:
+      "Tienda virtual de discos de vinilo vintage y lanzamientos nuevos en stock. Explorá ediciones seleccionadas, escuchá adelantos y comprá online.",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "La Vitrola",
+      url: typeof window !== "undefined" ? window.location.origin : "http://localhost:5173",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${typeof window !== "undefined" ? window.location.origin : "http://localhost:5173"}/catalogo?q={search_term_string}`,
+        "query-input": "required name=search_term_string"
+      }
+    }
+  });
 
   const arcProducts = useMemo(() => {
     const marked = products.filter((p) => p.enArco);
@@ -145,7 +159,7 @@ export function HomePage() {
           </div>
 
           <div className="hero-arc" aria-label="Vinilos destacados en portada">
-            {arcProducts.map((product) => (
+            {arcProducts.map((product, idx) => (
               <Link
                 key={product.id}
                 to={`/producto/${product.id}`}
@@ -153,7 +167,14 @@ export function HomePage() {
                 aria-label={`${product.nombre} de ${product.artista}`}
               >
                 <div className="arc-frame">
-                  <img src={product.imagen_url} alt={product.nombre} />
+                  <img
+                    src={product.imagen_url}
+                    alt={product.nombre}
+                    width="220"
+                    height="220"
+                    fetchPriority={idx === 2 ? "high" : undefined}
+                    decoding="async"
+                  />
                   <div className="arc-tooltip">
                     <strong>{product.artista}</strong>
                     <span>{product.nombre}</span>
@@ -268,6 +289,7 @@ export function HomePage() {
                     type="button"
                     className={`carousel-dot${idx === activeDot ? " active" : ""}`}
                     aria-label={`Ir a la vista ${idx + 1} del carrusel`}
+                    aria-current={idx === activeDot ? "true" : undefined}
                     onClick={() => handleDotClick(idx)}
                   >
                     {idx + 1}
@@ -299,8 +321,11 @@ export function HomePage() {
                     <img
                       src={item.image}
                       alt={item.alt}
+                      width="240"
+                      height="240"
                       className="crate-sleeve crate-sleeve-front"
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                 </div>

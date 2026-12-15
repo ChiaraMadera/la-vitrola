@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "../components/EmptyState";
 import { useStore } from "../context/StoreContext";
 import "../styles/receipt-print.css";
 import { validateCoupon } from "../services/api";
+import { usePageMeta } from "../hooks/usePageMeta";
 import {
   calculateCheckoutTotals,
   formatPrice,
@@ -34,6 +35,7 @@ export function CheckoutPage() {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState("");
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const stepHeadingRef = useRef(null);
 
   const [form, setForm] = useState({
     buyerName: "",
@@ -50,9 +52,11 @@ export function CheckoutPage() {
     installments: "1"
   });
 
-  useEffect(() => {
-    document.title = "Confirmar Compra — La Vitrola";
-  }, []);
+  usePageMeta({
+    title: "Confirmar Compra — La Vitrola",
+    description: "Completá tus datos de envío y pago para confirmar tu pedido en La Vitrola.",
+    noindex: true
+  });
 
   const totals = useMemo(
     () =>
@@ -104,7 +108,13 @@ export function CheckoutPage() {
   function goToStep(nextStep) {
     setError("");
     setStep(nextStep);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" });
+    requestAnimationFrame(() => {
+      stepHeadingRef.current?.focus({ preventScroll: true });
+    });
   }
 
   function getPaymentSummaryText() {
@@ -286,10 +296,10 @@ export function CheckoutPage() {
         <div className="container">
           <nav className="breadcrumb" aria-label="Ruta">
             <Link to="/">Inicio</Link>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <Link to="/carrito">Carrito</Link>
-            <span>/</span>
-            <span>Confirmación</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Confirmación</span>
           </nav>
 
           <div className="page-header-row">
@@ -464,9 +474,11 @@ export function CheckoutPage() {
             <div className="checkout-layout">
               {step === "shipping" ? (
                 <section className="checkout-box">
-                  <h2>Datos de contacto y medio de envío</h2>
+                  <h2 ref={stepHeadingRef} tabIndex={-1}>
+                    Datos de contacto y medio de envío
+                  </h2>
                   {error ? (
-                    <div className="checkout-error" role="alert">
+                    <div id="checkout-shipping-error" className="checkout-error" role="alert">
                       {error}
                     </div>
                   ) : null}
@@ -482,7 +494,11 @@ export function CheckoutPage() {
                           <input
                             type="text"
                             id="buyer-name"
+                            name="buyerName"
+                            autoComplete="name"
                             className="field-input"
+                            aria-invalid={error ? "true" : undefined}
+                            aria-describedby={error ? "checkout-shipping-error" : undefined}
                             value={form.buyerName}
                             onChange={(e) => updateField("buyerName", e.target.value)}
                             placeholder="Ej. Sofía Martínez"
@@ -496,7 +512,13 @@ export function CheckoutPage() {
                           <input
                             type="email"
                             id="buyer-email"
+                            name="buyerEmail"
+                            autoComplete="email"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             className="field-input"
+                            aria-invalid={error ? "true" : undefined}
+                            aria-describedby={error ? "checkout-shipping-error" : undefined}
                             value={form.buyerEmail}
                             onChange={(e) => updateField("buyerEmail", e.target.value)}
                             placeholder="sofia@ejemplo.com"
@@ -549,8 +571,8 @@ export function CheckoutPage() {
                     </fieldset>
 
                     {totals.shipping.needsAddress ? (
-                      <div className="checkout-address-panel">
-                        <span className="checkout-legend">Dirección de entrega</span>
+                      <fieldset className="checkout-address-panel checkout-fieldset">
+                        <legend className="checkout-legend">Dirección de entrega</legend>
                         <div className="checkout-fields-grid">
                           <div className="field-group checkout-field-full">
                             <label className="field-label" htmlFor="shipping-address">
@@ -559,6 +581,8 @@ export function CheckoutPage() {
                             <input
                               type="text"
                               id="shipping-address"
+                              name="address"
+                              autoComplete="street-address"
                               className="field-input"
                               value={form.address}
                               onChange={(e) => updateField("address", e.target.value)}
@@ -573,6 +597,8 @@ export function CheckoutPage() {
                             <input
                               type="text"
                               id="shipping-city"
+                              name="city"
+                              autoComplete="address-level2"
                               className="field-input"
                               value={form.city}
                               onChange={(e) => updateField("city", e.target.value)}
@@ -587,6 +613,8 @@ export function CheckoutPage() {
                             <input
                               type="text"
                               id="shipping-zip"
+                              name="zip"
+                              autoComplete="postal-code"
                               className="field-input"
                               value={form.zip}
                               onChange={(e) => updateField("zip", e.target.value)}
@@ -595,7 +623,7 @@ export function CheckoutPage() {
                             />
                           </div>
                         </div>
-                      </div>
+                      </fieldset>
                     ) : (
                       <div className="checkout-address-panel">
                         <p className="checkout-payment-note">
@@ -620,7 +648,9 @@ export function CheckoutPage() {
 
               {step === "payment" ? (
                 <section className="checkout-box">
-                  <h2>Elegí tu método de pago</h2>
+                  <h2 ref={stepHeadingRef} tabIndex={-1}>
+                    Elegí tu método de pago
+                  </h2>
                   {error ? (
                     <div className="checkout-error" role="alert">
                       {error}
@@ -666,8 +696,8 @@ export function CheckoutPage() {
                     </fieldset>
 
                     {form.paymentMethod === "tarjeta" ? (
-                      <div className="checkout-payment-panel">
-                        <span className="checkout-legend">Datos de la tarjeta</span>
+                      <fieldset className="checkout-payment-panel checkout-fieldset">
+                        <legend className="checkout-legend">Datos de la tarjeta</legend>
                         <div className="checkout-fields-grid">
                           <div className="field-group checkout-field-full">
                             <label className="field-label" htmlFor="card-holder">
@@ -676,6 +706,8 @@ export function CheckoutPage() {
                             <input
                               type="text"
                               id="card-holder"
+                              name="cardHolder"
+                              autoComplete="cc-name"
                               className="field-input"
                               value={form.cardHolder}
                               onChange={(e) => updateField("cardHolder", e.target.value)}
@@ -759,7 +791,7 @@ export function CheckoutPage() {
                             </select>
                           </div>
                         </div>
-                      </div>
+                      </fieldset>
                     ) : (
                       <div className="checkout-payment-panel">
                         <p className="checkout-payment-note">
@@ -794,7 +826,9 @@ export function CheckoutPage() {
 
               {step === "confirm" ? (
                 <section className="checkout-box">
-                  <h2>Revisá y confirmá tu compra</h2>
+                  <h2 ref={stepHeadingRef} tabIndex={-1}>
+                    Revisá y confirmá tu compra
+                  </h2>
                   {error ? (
                     <div className="checkout-error" role="alert">
                       {error}
@@ -919,10 +953,18 @@ export function CheckoutPage() {
                     </div>
                   ) : (
                     <form className="summary-coupon-form" onSubmit={handleApplyCoupon} noValidate>
+                      <label className="visually-hidden" htmlFor="checkout-coupon-input">
+                        Código de cupón de descuento
+                      </label>
                       <input
+                        id="checkout-coupon-input"
                         type="text"
+                        name="couponCode"
+                        autoCapitalize="characters"
+                        spellCheck={false}
                         className="summary-coupon-input"
-                        aria-label="Código de cupón"
+                        aria-invalid={couponError ? "true" : undefined}
+                        aria-describedby={couponError ? "checkout-coupon-error" : undefined}
                         placeholder="Cupón (ej. VINILO10)"
                         value={couponInput}
                         onChange={(e) => {
@@ -940,7 +982,7 @@ export function CheckoutPage() {
                     </form>
                   )}
                   {couponError ? (
-                    <p className="summary-coupon-error" role="alert">
+                    <p id="checkout-coupon-error" className="summary-coupon-error" role="alert">
                       {couponError}
                     </p>
                   ) : null}
