@@ -56,14 +56,7 @@ export function HomePage() {
 
   const arcProducts = useMemo(() => {
     const marked = products.filter((p) => p.enArco);
-    if (marked.length >= 5) return marked.slice(0, 5);
-
-    const markedIds = new Set(marked.map((p) => p.id));
-    const remaining = products
-      .filter((p) => !markedIds.has(p.id))
-      .sort((a, b) => Number(b.destacado) - Number(a.destacado));
-
-    return [...marked, ...remaining].slice(0, 5);
+    return (marked.length > 0 ? marked : products).slice(0, 5);
   }, [products]);
 
   const featuredProducts = useMemo(() => {
