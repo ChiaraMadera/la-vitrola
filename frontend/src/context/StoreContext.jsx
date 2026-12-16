@@ -25,6 +25,15 @@ export function StoreProvider({ children }) {
     return Array.isArray(saved) ? saved : [];
   });
 
+  const [favorites, setFavorites] = useState(() => {
+    const saved = readStorage(STORAGE_KEYS.FAVORITES, []);
+    return Array.isArray(saved) ? saved.map(Number).filter(Number.isFinite) : [];
+  });
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.FAVORITES, favorites);
+  }, [favorites]);
+
   const refreshProducts = useCallback(async () => {
     setLoadingProducts(true);
     try {
@@ -261,6 +270,41 @@ export function StoreProvider({ children }) {
     [dataSource, products, refreshProducts, showToast]
   );
 
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+
+  const favoriteProducts = useMemo(
+    () => products.filter((product) => favoriteSet.has(product.id)),
+    [products, favoriteSet]
+  );
+
+  const isFavorite = useCallback(
+    (productId) => favoriteSet.has(Number(productId)),
+    [favoriteSet]
+  );
+
+  const toggleFavorite = useCallback(
+    (productId) => {
+      const numericId = Number(productId);
+      const product = productMap.get(numericId);
+      const exists = favoriteSet.has(numericId);
+
+      setFavorites((prev) =>
+        exists ? prev.filter((id) => id !== numericId) : [...prev, numericId]
+      );
+
+      if (product) {
+        showToast(
+          exists
+            ? `Quitado de favoritos: ${product.nombre}`
+            : `Guardado en favoritos: ${product.nombre}`
+        );
+      }
+    },
+    [favoriteSet, productMap, showToast]
+  );
+
+  const totalFavorites = favoriteProducts.length;
+
   const value = useMemo(
     () => ({
       products,
@@ -271,6 +315,11 @@ export function StoreProvider({ children }) {
       cartMap,
       enrichedCart,
       totalCartUnits,
+      favorites,
+      favoriteProducts,
+      totalFavorites,
+      isFavorite,
+      toggleFavorite,
       getProductById,
       loadProductById,
       getCartQuantityFor,
@@ -290,6 +339,11 @@ export function StoreProvider({ children }) {
       cartMap,
       enrichedCart,
       totalCartUnits,
+      favorites,
+      favoriteProducts,
+      totalFavorites,
+      isFavorite,
+      toggleFavorite,
       getProductById,
       loadProductById,
       getCartQuantityFor,
