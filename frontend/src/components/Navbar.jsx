@@ -12,7 +12,7 @@ function SearchIcon() {
 }
 
 export function Navbar() {
-  const { totalCartUnits } = useStore();
+  const { totalCartUnits, totalFavorites } = useStore();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -151,6 +151,13 @@ export function Navbar() {
                 aria-current={location.pathname === "/pedidos" ? "page" : undefined}
               >
                 Mis pedidos
+              </Link>
+              <Link
+                to="/favoritos"
+                className={`nav-link${location.pathname === "/favoritos" ? " active" : ""}`}
+                aria-current={location.pathname === "/favoritos" ? "page" : undefined}
+              >
+                Favoritos {totalFavorites > 0 ? `(${totalFavorites})` : ""}
               </Link>
             </nav>
 

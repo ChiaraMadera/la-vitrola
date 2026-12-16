@@ -14,6 +14,9 @@ const CheckoutPage = lazy(() =>
 const OrdersPage = lazy(() =>
   import("./pages/OrdersPage").then((m) => ({ default: m.OrdersPage }))
 );
+const FavoritesPage = lazy(() =>
+  import("./pages/FavoritesPage").then((m) => ({ default: m.FavoritesPage }))
+);
 const ProductDetailPage = lazy(() =>
   import("./pages/ProductDetailPage").then((m) => ({ default: m.ProductDetailPage }))
 );
@@ -50,6 +53,7 @@ export default function App() {
                 <Route path="/carrito" element={<CartPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/pedidos" element={<OrdersPage />} />
+                <Route path="/favoritos" element={<FavoritesPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>

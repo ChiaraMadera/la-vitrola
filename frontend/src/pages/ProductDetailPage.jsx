@@ -6,7 +6,9 @@ import { EmptyState } from "../components/EmptyState";
 import { StockIndicator } from "../components/StockIndicator";
 import { VinylCard } from "../components/VinylCard";
 import { useStore } from "../context/StoreContext";
+import { useToast } from "../context/ToastContext";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { createProductReview, fetchProductReviews, subscribeStockAlert } from "../services/api";
 import { formatPrice } from "../utils/formatters";
 
 export function ProductDetailPage() {
@@ -22,6 +24,23 @@ export function ProductDetailPage() {
 
   const [fetchedProduct, setFetchedProduct] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const { showToast } = useToast();
+
+  const [alertEmail, setAlertEmail] = useState("");
+  const [sendingAlert, setSendingAlert] = useState(false);
+  const [alertConfirmedMsg, setAlertConfirmedMsg] = useState("");
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewSummary, setReviewSummary] = useState({ count: 0, average: 0 });
+  const [reviewAuthor, setReviewAuthor] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  useEffect(() => {
+    setAlertEmail("");
+    setAlertConfirmedMsg("");
+  }, [id]);
 
   useEffect(() => {
     if (!id) {
@@ -62,6 +81,70 @@ export function ProductDetailPage() {
   }, [id, getProductById, fetchedProduct, products]);
 
   const [selectedQty, setSelectedQty] = useState(1);
+
+  useEffect(() => {
+    if (!product?.id) return undefined;
+    let active = true;
+
+    fetchProductReviews(product.id)
+      .then((data) => {
+        if (!active) return;
+        setReviews(data.reviews);
+        setReviewSummary(data.summary);
+      })
+      .catch(() => {
+        if (!active) return;
+        setReviews([]);
+        setReviewSummary({ count: 0, average: 0 });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [product?.id]);
+
+  async function handleStockAlertSubmit(e) {
+    e.preventDefault();
+    if (!product) return;
+
+    setSendingAlert(true);
+    try {
+      const res = await subscribeStockAlert(product.id, alertEmail);
+      setAlertConfirmedMsg(res.message);
+      setAlertEmail("");
+      showToast("Aviso de reposición registrado");
+    } catch (error) {
+      showToast(error.message, "warn");
+    } finally {
+      setSendingAlert(false);
+    }
+  }
+
+  async function handleReviewSubmit(e) {
+    e.preventDefault();
+    if (!product) return;
+
+    setSubmittingReview(true);
+    try {
+      await createProductReview(product.id, {
+        author: reviewAuthor,
+        rating: reviewRating,
+        comment: reviewComment
+      });
+
+      const updated = await fetchProductReviews(product.id);
+      setReviews(updated.reviews);
+      setReviewSummary(updated.summary);
+      setReviewAuthor("");
+      setReviewRating(5);
+      setReviewComment("");
+      showToast("¡Reseña publicada!");
+    } catch (error) {
+      showToast(error.message, "warn");
+    } finally {
+      setSubmittingReview(false);
+    }
+  }
 
   useEffect(() => {
     setSelectedQty(1);
@@ -275,6 +358,41 @@ export function ProductDetailPage() {
                     Ver carrito
                   </Link>
                 </div>
+
+                {product.stock <= 0 ? (
+                  <form onSubmit={handleStockAlertSubmit} className="mt-3 pt-3 border-top">
+                    <label
+                      htmlFor="stock-alert-email"
+                      className="form-label small fw-semibold mb-1"
+                    >
+                      ¿Querés que te avisemos cuando vuelva a entrar este vinilo?
+                    </label>
+                    <div className="d-flex gap-2">
+                      <input
+                        id="stock-alert-email"
+                        type="email"
+                        autoComplete="email"
+                        className="form-control form-control-sm"
+                        placeholder="tu@correo.com"
+                        value={alertEmail}
+                        onChange={(e) => setAlertEmail(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="submit"
+                        className="btn btn-primary btn-sm text-nowrap"
+                        disabled={sendingAlert}
+                      >
+                        {sendingAlert ? "Guardando..." : "Avisarme"}
+                      </button>
+                    </div>
+                    {alertConfirmedMsg ? (
+                      <small className="text-success d-block mt-1" role="status">
+                        {alertConfirmedMsg}
+                      </small>
+                    ) : null}
+                  </form>
+                ) : null}
               </div>
 
               <AudioPreviewCard product={product} />
@@ -363,6 +481,146 @@ export function ProductDetailPage() {
                 </div>
               </section>
             ) : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="section detail-reviews-section" aria-label="Reseñas de clientes">
+        <div className="container">
+          <div className="section-header">
+            <div>
+              <span className="section-eyebrow">Comunidad</span>
+              <h2 className="section-title">
+                Reseñas de clientes{" "}
+                {reviewSummary.count > 0 ? (
+                  <span className="fs-5 text-muted fw-normal">
+                    (★ {reviewSummary.average.toFixed(1)} · {reviewSummary.count})
+                  </span>
+                ) : null}
+              </h2>
+            </div>
+          </div>
+
+          <div className="row g-4">
+            <div className="col-12 col-lg-5">
+              <form
+                onSubmit={handleReviewSubmit}
+                className="p-4 rounded border bg-white shadow-sm"
+              >
+                <h3 className="h5 mb-3">Dejá tu opinión</h3>
+
+                <div className="mb-3">
+                  <span className="form-label small fw-semibold d-block">Puntuación</span>
+                  <div
+                    className="d-flex gap-1"
+                    role="group"
+                    aria-label="Calificación de 1 a 5 estrellas"
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        className={`btn btn-link text-decoration-none fs-4 p-0 ${
+                          star <= reviewRating ? "text-warning" : "text-muted"
+                        }`}
+                        aria-label={`${star} ${star === 1 ? "estrella" : "estrellas"}`}
+                        aria-pressed={star === reviewRating}
+                      >
+                        ★
+                      </button>
+                    ))}
+                    <span className="ms-2 align-self-center small text-muted">
+                      {reviewRating} de 5
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="review-author" className="form-label small fw-semibold">
+                    Tu nombre
+                  </label>
+                  <input
+                    id="review-author"
+                    type="text"
+                    autoComplete="name"
+                    className="form-control form-control-sm"
+                    placeholder="Ej: Juan Pérez"
+                    value={reviewAuthor}
+                    onChange={(e) => setReviewAuthor(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="review-comment" className="form-label small fw-semibold">
+                    Comentario
+                  </label>
+                  <textarea
+                    id="review-comment"
+                    rows="3"
+                    maxLength={300}
+                    className="form-control form-control-sm"
+                    placeholder="¿Qué te pareció el sonido o la edición de este vinilo?"
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    required
+                  />
+                  <small className="text-muted d-block text-end mt-1">
+                    {reviewComment.length}/300
+                  </small>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm w-100"
+                  disabled={submittingReview}
+                >
+                  {submittingReview ? "Publicando..." : "Publicar reseña"}
+                </button>
+              </form>
+            </div>
+
+            <div className="col-12 col-lg-7">
+              {reviews.length === 0 ? (
+                <div className="p-4 rounded border bg-light text-center text-muted">
+                  Aún no hay reseñas para este vinilo. ¡Sé el primero en calificarlo!
+                </div>
+              ) : (
+                <div className="d-flex flex-column gap-3">
+                  {reviews.map((rev) => (
+                    <article key={rev.id} className="p-3 rounded border bg-white">
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <div>
+                          <strong>{rev.author}</strong>
+                          {rev.created_at ? (
+                            <small className="text-muted ms-2">
+                              {new Date(`${rev.created_at}Z`).toLocaleDateString("es-AR", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric"
+                              })}
+                            </small>
+                          ) : null}
+                        </div>
+                        <span
+                          className="fs-5 text-warning fw-bold"
+                          aria-label={`${rev.rating} de 5 estrellas`}
+                        >
+                          {"★".repeat(rev.rating)}
+                          <span className="text-muted" aria-hidden="true">
+                            {"☆".repeat(5 - rev.rating)}
+                          </span>
+                        </span>
+                      </div>
+                      {rev.comment ? (
+                        <p className="mb-0 small text-secondary">{rev.comment}</p>
+                      ) : null}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
