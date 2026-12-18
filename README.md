@@ -1,5 +1,6 @@
 # La Vitrola — Tienda Virtual de Vinilos
 
+[![Live Demo](https://img.shields.io/badge/Demo%20en%20vivo-la--vitrola.netlify.app-00C7B7?logo=netlify&logoColor=fff)](https://la-vitrola.netlify.app/)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=000)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=fff)
 ![Node.js](https://img.shields.io/badge/Node.js-20%20%7C%2022%20LTS-339933?logo=node.js&logoColor=fff)
@@ -9,6 +10,8 @@
 
 Aplicación web **full stack** de una disquería online especializada en discos de vinilo vintage y lanzamientos nuevos. Permite explorar el catálogo, consultar fichas técnicas y stock en tiempo real, gestionar un carrito con control estricto de inventario y confirmar compras con descuento de stock transaccional en SQLite.
 
+> **Demo en vivo (Frontend):** [https://la-vitrola.netlify.app](https://la-vitrola.netlify.app/) *(modo demo simulado en el navegador con catálogo, cupones y checkout interactivo)*
+>
 > **Documentación detallada:** [Arquitectura (`docs/arquitectura.md`)](./docs/arquitectura.md) · [Backend (`backend/README.md`)](./backend/README.md) · [Frontend (`frontend/README.md`)](./frontend/README.md) · [Planificación (`docs/planificacion.md`)](./docs/planificacion.md) · [Postman (`docs/postman/README.md`)](./docs/postman/README.md)
 
 ---
