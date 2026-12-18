@@ -332,6 +332,14 @@ export function CheckoutPage() {
             })}
           </div>
 
+          {dataSource === "local" && step !== "receipt" ? (
+            <div className="checkout-demo-banner" role="note">
+              <strong>Modo demo (portfolio):</strong> el carrito, stock y pagos son simulados en tu
+              navegador. No se realizan cobros reales; podés usar datos ficticios para probar todo
+              el flujo.
+            </div>
+          ) : null}
+
           {step === "receipt" && confirmedOrder ? (
             <div className="receipt-card" id="comprobante-compra">
               <div className="receipt-print-brand" aria-hidden="true">
