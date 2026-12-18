@@ -196,7 +196,7 @@ const sampleVinyls = [
     year: 1969,
     featured: 0,
     price: 45900,
-    stock: 2,
+    stock: 0,
     image_url: "/imagenes/PRODUCTOS/ALMENDRA_Spinetta.jpg",
   },
   {
