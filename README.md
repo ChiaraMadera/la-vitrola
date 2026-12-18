@@ -15,6 +15,7 @@ Aplicación web **full stack** de una disquería online especializada en discos 
 
 ## Tabla de contenidos
 
+- [Vista previa](#vista-previa)
 - [Características principales](#características-principales)
 - [Stack tecnológico](#stack-tecnológico)
 - [Estructura del proyecto](#estructura-del-proyecto)
@@ -23,6 +24,18 @@ Aplicación web **full stack** de una disquería online especializada en discos 
 - [API REST](#api-rest)
 - [Flujo de trabajo con Git](#flujo-de-trabajo-con-git)
 - [Equipo](#equipo)
+
+---
+
+## Vista previa
+
+| Inicio (Hero y selección semanal) | Catálogo paginado y filtros SQL |
+| :---: | :---: |
+| ![Inicio de La Vitrola](./docs/screenshots/01-home.png) | ![Catálogo de vinilos](./docs/screenshots/02-catalogo.png) |
+
+| Detalle editorial y control de stock | Checkout con cupón validado en servidor |
+| :---: | :---: |
+| ![Detalle de Abbey Road](./docs/screenshots/03-detalle.png) | ![Checkout con cupón VINILO10](./docs/screenshots/04-checkout.png) |
 
 ---
 
@@ -197,14 +210,6 @@ npm run dev
 
 </details>
 
----
-
-## Flujo de trabajo con Git
-
-1. Mantener `main` estable y funcional.
-2. Trabajar en ramas de funcionalidad creadas desde `main` (`feat/...`).
-3. Sincronizar antes de empezar cada sesión (`git checkout main && git pull origin main && git checkout tu-rama && git merge main`).
-4. Abrir Pull Request hacia `main` al finalizar cada entrega.
 
 ---
 
